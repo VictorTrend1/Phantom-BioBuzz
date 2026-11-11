@@ -11,10 +11,9 @@ import com.qualcomm.robotcore.hardware.Servo;
 
 public class Shooter {
     DcMotorEx shooter1, shooter2;
-    DcMotorEx transfer;
     Servo blocator;
-    public double TARGET_VEL = 0; // TODO DE LUAT
-    public double MIN_VEL = 0; // TODO DE LUAT
+    public double TARGET_VEL = 1500; // TODO DE LUAT
+    public double MIN_VEL = 1400; // TODO DE LUAT
     public double block = 0; // TODO DE LUAT
     public double unblock = 0; // TODO DE LUAT
 
@@ -24,15 +23,11 @@ public class Shooter {
     public Shooter(HardwareMap hw) {
         blocator = hw.get(Servo.class,"blocator");
 
-        transfer = hw.get(DcMotorEx.class, "transfer");
-
         shooter1 = hw.get(DcMotorEx.class, "shooter1");
         shooter2 = hw.get(DcMotorEx.class, "shooter2");
 
         shooter1.setDirection(DcMotorSimple.Direction.REVERSE);
         shooter2.setDirection(DcMotorSimple.Direction.FORWARD);
-
-        transfer.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         shooter1.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         shooter1.setPIDFCoefficients(DcMotorEx.RunMode.RUN_USING_ENCODER, PIDF);
         shooter2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
@@ -51,14 +46,9 @@ public class Shooter {
         shooter1.setVelocity(0);
         shooter2.setVelocity(0);
     }
-    public void transfer_on() {transfer.setPower(1);}
 
-    public void transfer_off() {transfer.setPower(0);}
-
-    public void setpwr_transfer(double pwr){transfer.setPower(pwr);}
 
     public void stop_all(){
-        transfer_off();
         stop_shooter();
         blocat();
     }

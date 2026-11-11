@@ -12,7 +12,7 @@ import org.firstinspires.ftc.teamcode.systems.Shooter;
 import org.firstinspires.ftc.teamcode.systems.intake;
 
 @TeleOp(name = "Teleop", group = "teleop")
-public class teleop extends LinearOpMode {
+public class    teleop extends LinearOpMode {
     public enum State {INTAKE, SCORARE}
 
     public static double TARGET_X = 0.0;
@@ -77,7 +77,7 @@ public class teleop extends LinearOpMode {
                         if (shootEdge.rising(gamepad1.cross)) {
                             shotRequested = true;
                         }
-
+                        shooter.spinUp();
                         boolean aimOk = !autoAim.isEnabled() || autoAim.isAimed();
                         if (shotRequested && shooter.at_speed() && aimOk) {
                             shoot();
@@ -125,15 +125,14 @@ public class teleop extends LinearOpMode {
 
     public void intakes(double pwr) {
         intake.set_power(pwr);
-        shooter.setpwr_transfer(pwr);
     }
 
     public void shoot() {
         shooter.deblocat();
         sleep(50);
-        shooter.transfer_on();
+        intake.intake_on();
         sleep(1000);
-        shooter.transfer_off();
+        intake.intake_off();
     }
 
     public class drivetrainThread implements Runnable {
@@ -146,6 +145,9 @@ public class teleop extends LinearOpMode {
         public void resetPos() {
             resetRequested = true;
         }
+        public double pozitie_x(){ return drive.pose.position.x;}
+        public double pozitie_y(){ return drive.pose.position.y;}
+        public double pozitie_heading(){ return Math.toDegrees(drive.pose.heading.toDouble());}
 
         @Override
         public void run() {
@@ -163,7 +165,10 @@ public class teleop extends LinearOpMode {
                             new Vector2d(-gamepad1.left_stick_y, -gamepad1.left_stick_x),
                             -gamepad1.right_stick_x));
                 }
-
+                telemetry.addData("X: ",drive.pose.position.x);
+                telemetry.addData("Y: ",drive.pose.position.y);
+                telemetry.addData("Heading: ",Math.toDegrees(drive.pose.heading.toDouble()));
+                telemetry.update();
                 try {
                     Thread.sleep(20);
                 } catch (InterruptedException e) {

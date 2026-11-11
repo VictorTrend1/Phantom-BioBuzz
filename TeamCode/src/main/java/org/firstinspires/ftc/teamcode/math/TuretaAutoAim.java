@@ -13,12 +13,11 @@ public class TuretaAutoAim {
 
     public static double SERVO_CENTER = 0.50;
 
-    public static double TURRET_DEG_PER_SERVO_RANGE = 243.0;
+    public static double TURRET_DEG_PER_SERVO_RANGE = 350.0;
 
     public static double SERVO_DIRECTION = 1.0;
 
-    public static double TURRET_MIN_DEG = -85.0;
-    public static double TURRET_MAX_DEG = 85.0;
+
 
 
     public static double TURRET_OFFSET_X = 0.0;
@@ -56,6 +55,19 @@ public class TuretaAutoAim {
     public boolean isEnabled()         { return enabled; }
     public void toggle()               { enabled = !enabled; }
 
+    public static double MARGIN_DEG = 0.5;
+
+    private static double minDeg() {
+        double a = (0.0 - SERVO_CENTER) * TURRET_DEG_PER_SERVO_RANGE / SERVO_DIRECTION;
+        double b = (1.0 - SERVO_CENTER) * TURRET_DEG_PER_SERVO_RANGE / SERVO_DIRECTION;
+        return Math.min(a, b) + MARGIN_DEG;
+    }
+
+    private static double maxDeg() {
+        double a = (0.0 - SERVO_CENTER) * TURRET_DEG_PER_SERVO_RANGE / SERVO_DIRECTION;
+        double b = (1.0 - SERVO_CENTER) * TURRET_DEG_PER_SERVO_RANGE / SERVO_DIRECTION;
+        return Math.max(a, b) - MARGIN_DEG;
+    }
     public void update() {
         if (!enabled) {
             reachable = false;
@@ -83,8 +95,8 @@ public class TuretaAutoAim {
         double fieldAngle = Math.atan2(dy, dx);
         double req = Math.toDegrees(wrapRad(fieldAngle - heading));
 
-        reachable = req >= TURRET_MIN_DEG && req <= TURRET_MAX_DEG;
-        double cmd = clamp(req, TURRET_MIN_DEG, TURRET_MAX_DEG);
+        reachable = req >= minDeg() && req <= maxDeg();
+        double cmd = clamp(req, minDeg(), maxDeg());
 
         requiredDeg = req;
         commandedDeg = cmd;

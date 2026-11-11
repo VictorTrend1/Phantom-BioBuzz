@@ -32,8 +32,8 @@ public class PinpointDrive extends MecanumDrive {
 
         public String pinpointDeviceName = "pinpoint";
 
-        public double xOffset = -3.890;  // -6.8
-        public double yOffset = -3.950; // -3.4
+        public double xOffset = -1.3;
+        public double yOffset = -2.4;
         public double encoderResolution = GoBildaPinpointDriverRR.goBILDA_4_BAR_POD;
 
         public GoBildaPinpointDriver.EncoderDirection xDirection = GoBildaPinpointDriver.EncoderDirection.REVERSED;
