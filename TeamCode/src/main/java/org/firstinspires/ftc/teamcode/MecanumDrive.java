@@ -56,9 +56,9 @@ public class MecanumDrive {
     public static class Params {
 
         public RevHubOrientationOnRobot.LogoFacingDirection logoFacingDirection =
-                RevHubOrientationOnRobot.LogoFacingDirection.UP;
+                RevHubOrientationOnRobot.LogoFacingDirection.LEFT;
         public RevHubOrientationOnRobot.UsbFacingDirection usbFacingDirection =
-                RevHubOrientationOnRobot.UsbFacingDirection.FORWARD;
+                RevHubOrientationOnRobot.UsbFacingDirection.UP;
 
         public double TimpPlus = 0.0;
 
@@ -71,8 +71,8 @@ public class MecanumDrive {
         public double kA = 0.075;
 
         // path profile parameters (in inches)
-        public double maxWheelVel = 110;
-        public double minProfileAccel = -70;
+        public double maxWheelVel = 160;
+        public double minProfileAccel = -120;
         public double maxProfileAccel = 80;
 
         public double maxAngVel = Math.PI; // shared with path

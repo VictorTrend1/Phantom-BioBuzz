@@ -6,7 +6,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 public class tureta {
 
     public Servo servo1, servo2;
-    public static double poz_init = 0.49;
+    public static double poz_init = 0.5;
 
 
 

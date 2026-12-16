@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.OpMode;
 
+import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.roadrunner.Pose2d;
 import com.acmerobotics.roadrunner.PoseVelocity2d;
 import com.acmerobotics.roadrunner.Vector2d;
@@ -10,17 +11,29 @@ import org.firstinspires.ftc.teamcode.math.TuretaAutoAim;
 import org.firstinspires.ftc.teamcode.PinpointDrive;
 import org.firstinspires.ftc.teamcode.systems.Shooter;
 import org.firstinspires.ftc.teamcode.systems.intake;
+import org.firstinspires.ftc.teamcode.systems.tureta;
 
+@Config
 @TeleOp(name = "Teleop", group = "teleop")
-public class    teleop extends LinearOpMode {
+public class teleop extends LinearOpMode {
     public enum State {INTAKE, SCORARE}
 
+    // TODO: real goal position, inches, in the SAME frame as the robot pose.
     public static double TARGET_X = 0.0;
     public static double TARGET_Y = 0.0;
+
+
+
+    public static double RESET_X = 0.0;
+    public static double RESET_Y = 0.0;
+    public static double RESET_H_DEG = 0.0;
+
+    public static double TRIM_STEP_DEG = 1.0;
 
     private intake intake;
     private Shooter shooter;
     private TuretaAutoAim autoAim;
+    private tureta tureta;
 
     private volatile State currentState = State.INTAKE;
 
@@ -29,6 +42,7 @@ public class    teleop extends LinearOpMode {
         // ---------- INIT
         intake  = new intake(hardwareMap);
         shooter = new Shooter(hardwareMap);
+        tureta = new tureta(hardwareMap);
 
         drivetrainThread thread2Class = new drivetrainThread();
         Thread thread2 = new Thread(thread2Class);
@@ -37,11 +51,15 @@ public class    teleop extends LinearOpMode {
         autoAim.setTarget(TARGET_X, TARGET_Y);
 
         shooter.stop_all();
+        tureta.setPoz(0.5);
 
         Edge shootEdge = new Edge();
         Edge transfer = new Edge();
         Edge aimToggle = new Edge();
+        Edge scorare = new Edge();
         Edge resetEdge = new Edge();
+        Edge trimLeft = new Edge();
+        Edge trimRight = new Edge();
         boolean shotRequested = false;
 
         waitForStart();
@@ -50,18 +68,26 @@ public class    teleop extends LinearOpMode {
         try {
             while (opModeIsActive()) {
 
-                if (resetEdge.rising(gamepad1.dpad_right)) {
-                    thread2Class.resetPos();
-                }
+//                autoAim.setTarget(TARGET_X, TARGET_Y);
+//
+//                if (resetEdge.rising(gamepad1.dpad_right)) {
+//                    thread2Class.resetPos();
+//                    autoAim.resetTrim();
+//                }
+//
+//                if (aimToggle.rising(gamepad1.triangle)) {
+//                    autoAim.toggle();
+//                }
 
-                if (aimToggle.rising(gamepad1.triangle)) {
-                    autoAim.toggle();
-                }
+
+                if (trimLeft.rising(gamepad1.left_bumper))   autoAim.addTrim(+TRIM_STEP_DEG);
+                if (trimRight.rising(gamepad1.right_bumper)) autoAim.addTrim(-TRIM_STEP_DEG);
+                intakes(gamepad1.right_trigger - gamepad1.left_trigger);
 
                 switch (currentState) {
                     case INTAKE:
+                        shooter.stop_all();
                         // TODO transfer
-                        intakes(gamepad1.right_trigger - gamepad1.left_trigger);
 
                         if (transfer.rising(gamepad1.square)) {
                             intakes(0);
@@ -69,6 +95,11 @@ public class    teleop extends LinearOpMode {
                             shootEdge.reset(gamepad1.cross);
                             shotRequested = false;
                             currentState = State.SCORARE;
+                        }
+                        if(scorare.rising(gamepad1.square)){
+                            shooter.spinUp();
+                            currentState = State.SCORARE;
+                            shotRequested = false;
                         }
                         break;
 
@@ -78,8 +109,8 @@ public class    teleop extends LinearOpMode {
                             shotRequested = true;
                         }
                         shooter.spinUp();
-                        boolean aimOk = !autoAim.isEnabled() || autoAim.isAimed();
-                        if (shotRequested && shooter.at_speed() && aimOk) {
+//                        boolean aimOk = !autoAim.isEnabled() || autoAim.isAimed();
+                        if (shotRequested && shooter.at_speed() /*&& aimOk*/) {
                             shoot();
                             sleep(100);
                             shooter.stop_all();
@@ -87,22 +118,39 @@ public class    teleop extends LinearOpMode {
                             transfer.reset(gamepad1.square);
                             currentState = State.INTAKE;
                         }
+                        if(shooter.at_speed()){
+                            sleep(150);
+                            shooter.deblocat();
+                        }
+                        if(scorare.rising(gamepad1.square)){
+                            shooter.stop_all();
+                            shotRequested = false;
+                            currentState = State.INTAKE;
+                        }
                         break;
                 }
 
                 telemetry.addData("State", currentState);
+                telemetry.addData("RPM: ", shooter.getRPM());
                 telemetry.addData("AutoAim", autoAim.isEnabled() ? "ON" : "OFF (centru)");
                 telemetry.addData("Aimed", autoAim.isAimed());
+                telemetry.addData("Reachable", autoAim.isReachable());
                 telemetry.addData("Shot requested", shotRequested);
                 telemetry.addData("At speed", shooter.at_speed());
-                telemetry.addData("Turret req/cmd", "%.1f / %.1f",
-                        autoAim.getRequiredAngle(), autoAim.getCommandedAngle());
+                telemetry.addData("Turret req/cmd/est", "%.1f / %.1f / %.1f", autoAim.getRequiredAngle(), autoAim.getCommandedAngle(), autoAim.getEstimatedAngle());
+                telemetry.addData("Trim", "%.1f", autoAim.getTrim());
                 telemetry.addData("Distance", "%.1f", autoAim.getDistance());
+                telemetry.addData("X", "%.2f", thread2Class.pozitie_x());
+                telemetry.addData("Y", "%.2f", thread2Class.pozitie_y());
+                telemetry.addData("Heading", "%.2f", thread2Class.pozitie_heading());
                 telemetry.update();
             }
         } finally {
             thread2.interrupt();
-            thread2.join(200);
+            try {
+                thread2.join(200);
+            } catch (InterruptedException ignored) {
+            }
             thread2Class.drive.setDrivePowers(new PoseVelocity2d(new Vector2d(0, 0), 0));
             intakes(0);
             shooter.stop_all();
@@ -153,24 +201,20 @@ public class    teleop extends LinearOpMode {
         public void run() {
             while (opModeIsActive() && !Thread.currentThread().isInterrupted()) {
                 if (resetRequested) {
-                    drive.pinpoint.setPosition(new Pose2d(new Vector2d(0, 0), drive.pose.heading));
+                    drive.pose = new Pose2d(new Vector2d(RESET_X, RESET_Y), Math.toRadians(RESET_H_DEG));
                     resetRequested = false;
                 }
 
                 drive.updatePoseEstimate();
-                autoAim.update();
 
                 if (isRunning) {
                     drive.setDrivePowers(new PoseVelocity2d(
                             new Vector2d(-gamepad1.left_stick_y, -gamepad1.left_stick_x),
                             -gamepad1.right_stick_x));
                 }
-                telemetry.addData("X: ",drive.pose.position.x);
-                telemetry.addData("Y: ",drive.pose.position.y);
-                telemetry.addData("Heading: ",Math.toDegrees(drive.pose.heading.toDouble()));
-                telemetry.update();
+
                 try {
-                    Thread.sleep(20);
+                    Thread.sleep(5);
                 } catch (InterruptedException e) {
                     break;
                 }
