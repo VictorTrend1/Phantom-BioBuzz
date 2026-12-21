@@ -1,6 +1,8 @@
 package org.firstinspires.ftc.teamcode.OpMode;
 
+import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
+import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -27,12 +29,13 @@ public class setpostion extends LinearOpMode {
 
     @Override
     public void runOpMode() throws InterruptedException {
+        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
         motor = hardwareMap.get(DcMotorEx.class,"motor");
         motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         motor.setDirection(DcMotorSimple.Direction.FORWARD);
         tureta tureta = new tureta(hardwareMap);
 
-        servo = hardwareMap.get(Servo.class,"blocator");
+        servo = hardwareMap.get(Servo.class,"floare");
         servo.setPosition(0.5);
         waitForStart();
         while(opModeIsActive()){
@@ -45,6 +48,8 @@ public class setpostion extends LinearOpMode {
                 shooter.setDirection(DcMotorSimple.Direction.REVERSE);
                 shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
                 shooter.setPower(pwr);
+                telemetry.addData("RPM:", shooter.getVelocity());
+
             }
             if(intake){
                 DcMotorEx intakes;

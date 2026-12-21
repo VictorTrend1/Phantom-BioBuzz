@@ -1,16 +1,22 @@
 package org.firstinspires.ftc.teamcode.OpMode;
 
+import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
+import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.acmerobotics.roadrunner.Pose2d;
 import com.acmerobotics.roadrunner.PoseVelocity2d;
 import com.acmerobotics.roadrunner.Vector2d;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.util.Range;
 
-import org.firstinspires.ftc.teamcode.math.TuretaAutoAim;
 import org.firstinspires.ftc.teamcode.PinpointDrive;
 import org.firstinspires.ftc.teamcode.systems.Shooter;
+import org.firstinspires.ftc.teamcode.systems.floare;
 import org.firstinspires.ftc.teamcode.systems.intake;
+import org.firstinspires.ftc.teamcode.systems.senzor;
+import org.firstinspires.ftc.teamcode.systems.transfer;
 import org.firstinspires.ftc.teamcode.systems.tureta;
 
 @Config
@@ -18,49 +24,48 @@ import org.firstinspires.ftc.teamcode.systems.tureta;
 public class teleop extends LinearOpMode {
     public enum State {INTAKE, SCORARE}
 
-    // TODO: real goal position, inches, in the SAME frame as the robot pose.
-    public static double TARGET_X = 0.0;
-    public static double TARGET_Y = 0.0;
 
-
-
-    public static double RESET_X = 0.0;
-    public static double RESET_Y = 0.0;
-    public static double RESET_H_DEG = 0.0;
-
-    public static double TRIM_STEP_DEG = 1.0;
+    public static double TURETA_STEP   = 0.02;
+    public static double TURETA_CENTRU = 0.5;
 
     private intake intake;
+    private transfer transfer;
     private Shooter shooter;
-    private TuretaAutoAim autoAim;
     private tureta tureta;
+    private floare floare;
+    private senzor senzor;
 
-    private volatile State currentState = State.INTAKE;
+    private State currentState = State.INTAKE;
+    private boolean feeding = false;
+    private double turetaPoz = TURETA_CENTRU;
 
     @Override
     public void runOpMode() throws InterruptedException {
         // ---------- INIT
-        intake  = new intake(hardwareMap);
-        shooter = new Shooter(hardwareMap);
-        tureta = new tureta(hardwareMap);
+        intake   = new intake(hardwareMap);
+        transfer = new transfer(hardwareMap);
+        shooter  = new Shooter(hardwareMap);
+        tureta   = new tureta(hardwareMap);
+        floare   = new floare(hardwareMap);
+        senzor   = new senzor(hardwareMap);
 
         drivetrainThread thread2Class = new drivetrainThread();
         Thread thread2 = new Thread(thread2Class);
 
-        autoAim = new TuretaAutoAim(hardwareMap, thread2Class.drive);
-        autoAim.setTarget(TARGET_X, TARGET_Y);
-
         shooter.stop_all();
-        tureta.setPoz(0.5);
+        tureta.setPoz(TURETA_CENTRU);
+        floare.sus();
 
-        Edge shootEdge = new Edge();
-        Edge transfer = new Edge();
-        Edge aimToggle = new Edge();
-        Edge scorare = new Edge();
-        Edge resetEdge = new Edge();
-        Edge trimLeft = new Edge();
-        Edge trimRight = new Edge();
-        boolean shotRequested = false;
+
+        Edge spinEdge   = new Edge();
+        Edge shootEdge  = new Edge();
+        Edge floareEdge = new Edge();
+        Edge turLeft    = new Edge();
+        Edge turRight   = new Edge();
+        Edge turCenter  = new Edge();
+        Edge deblocEdge = new Edge();
+        boolean bilaPrev = false;
+        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
         waitForStart();
         thread2.start();
@@ -68,81 +73,79 @@ public class teleop extends LinearOpMode {
         try {
             while (opModeIsActive()) {
 
-//                autoAim.setTarget(TARGET_X, TARGET_Y);
-//
-//                if (resetEdge.rising(gamepad1.dpad_right)) {
-//                    thread2Class.resetPos();
-//                    autoAim.resetTrim();
-//                }
-//
-//                if (aimToggle.rising(gamepad1.triangle)) {
-//                    autoAim.toggle();
-//                }
+                // shooter.update();
 
+                boolean bila = senzor.bila();
 
-                if (trimLeft.rising(gamepad1.left_bumper))   autoAim.addTrim(+TRIM_STEP_DEG);
-                if (trimRight.rising(gamepad1.right_bumper)) autoAim.addTrim(-TRIM_STEP_DEG);
-                intakes(gamepad1.right_trigger - gamepad1.left_trigger);
+                // ---------- tureta manual
+                if (turLeft.rising(gamepad1.dpad_left))   turetaPoz += TURETA_STEP;
+                if (turRight.rising(gamepad1.dpad_right)) turetaPoz -= TURETA_STEP;
+                if (turCenter.rising(gamepad1.dpad_up))   turetaPoz = TURETA_CENTRU;
+                turetaPoz = Range.clip(turetaPoz, 0.0, 1.0);
+                tureta.setPoz(turetaPoz);
+
+                // ---------- floare toggle
+                if (floareEdge.rising(gamepad1.triangle)) floare.toggle();
+
+                // ---------- intake / transfer pe triggere
+                double trig = gamepad1.left_trigger - gamepad1.right_trigger;
+                intake.set_power(trig);
+
+                if (currentState == State.SCORARE && bila) {
+                    transfer.set_power(0);
+                } else {
+                    transfer.set_power(trig * 0.9);
+                }
 
                 switch (currentState) {
-                    case INTAKE:
+                    case INTAKE: {
                         shooter.stop_all();
-                        // TODO transfer
 
-                        if (transfer.rising(gamepad1.square)) {
-                            intakes(0);
+
+                        if (spinEdge.rising(gamepad1.square )) {
                             shooter.spinUp();
                             shootEdge.reset(gamepad1.cross);
-                            shotRequested = false;
+                            deblocEdge.reset(gamepad1.circle);
+                            feeding = false;
                             currentState = State.SCORARE;
-                        }
-                        if(scorare.rising(gamepad1.square)){
-                            shooter.spinUp();
-                            currentState = State.SCORARE;
-                            shotRequested = false;
+
                         }
                         break;
+                    }
 
                     case SCORARE:
-                        // TODO tureta 2 servo-uri
-                        if (shootEdge.rising(gamepad1.cross)) {
-                            shotRequested = true;
-                        }
                         shooter.spinUp();
-//                        boolean aimOk = !autoAim.isEnabled() || autoAim.isAimed();
-                        if (shotRequested && shooter.at_speed() /*&& aimOk*/) {
-                            shoot();
-                            sleep(100);
-                            shooter.stop_all();
-                            shotRequested = false;
-                            transfer.reset(gamepad1.square);
-                            currentState = State.INTAKE;
-                        }
-                        if(shooter.at_speed()){
-                            sleep(150);
+
+                        if (deblocEdge.rising(gamepad1.circle)) {
                             shooter.deblocat();
                         }
-                        if(scorare.rising(gamepad1.square)){
+
+                        if (shootEdge.rising(gamepad1.cross)) {
+                            shooters();
                             shooter.stop_all();
-                            shotRequested = false;
                             currentState = State.INTAKE;
+                            break;
+                        }
+                        if (spinEdge.rising(gamepad1.square)) {
+                            shooter.stop_all();
+                            currentState = State.INTAKE;
+                            break;
                         }
                         break;
                 }
-
+                double rpm = shooter.getRPM();
                 telemetry.addData("State", currentState);
-                telemetry.addData("RPM: ", shooter.getRPM());
-                telemetry.addData("AutoAim", autoAim.isEnabled() ? "ON" : "OFF (centru)");
-                telemetry.addData("Aimed", autoAim.isAimed());
-                telemetry.addData("Reachable", autoAim.isReachable());
-                telemetry.addData("Shot requested", shotRequested);
-                telemetry.addData("At speed", shooter.at_speed());
-                telemetry.addData("Turret req/cmd/est", "%.1f / %.1f / %.1f", autoAim.getRequiredAngle(), autoAim.getCommandedAngle(), autoAim.getEstimatedAngle());
-                telemetry.addData("Trim", "%.1f", autoAim.getTrim());
-                telemetry.addData("Distance", "%.1f", autoAim.getDistance());
+//                telemetry.addData("RPM", shooter.getRPM());
+//                telemetry.addData("At speed", shooter.at_speed());
+                telemetry.addData("Feeding", feeding);
+                telemetry.addData("Bila", bila);
+                telemetry.addData("Dist (mm)", "%.1f", senzor.distanta());
+                telemetry.addData("Floare", floare.isSus() ? "SUS" : "JOS");
+                telemetry.addData("Tureta", "%.3f", turetaPoz);
                 telemetry.addData("X", "%.2f", thread2Class.pozitie_x());
                 telemetry.addData("Y", "%.2f", thread2Class.pozitie_y());
                 telemetry.addData("Heading", "%.2f", thread2Class.pozitie_heading());
+                telemetry.addData("RPM: ", rpm);
                 telemetry.update();
             }
         } finally {
@@ -152,9 +155,24 @@ public class teleop extends LinearOpMode {
             } catch (InterruptedException ignored) {
             }
             thread2Class.drive.setDrivePowers(new PoseVelocity2d(new Vector2d(0, 0), 0));
-            intakes(0);
+            intake.intake_off();
+            transfer.off();
             shooter.stop_all();
         }
+    }
+
+    public void shooters(){
+        shooter.deblocat();
+        sleep(100);
+        transfer.on();
+        intake.intake_on();
+        sleep(750);
+        transfer.off();
+        intake.intake_off();
+        sleep(250);
+        shooter.blocat();
+        sleep(150);
+
     }
 
     public static final class Edge {
@@ -171,28 +189,10 @@ public class teleop extends LinearOpMode {
         }
     }
 
-    public void intakes(double pwr) {
-        intake.set_power(pwr);
-    }
-
-    public void shoot() {
-        shooter.deblocat();
-        sleep(50);
-        intake.intake_on();
-        sleep(1000);
-        intake.intake_off();
-    }
-
     public class drivetrainThread implements Runnable {
         final PinpointDrive drive =
                 new PinpointDrive(hardwareMap, new Pose2d(new Vector2d(0.0, 0.0), 0), false);
 
-        volatile boolean isRunning = true;
-        private volatile boolean resetRequested = false;
-
-        public void resetPos() {
-            resetRequested = true;
-        }
         public double pozitie_x(){ return drive.pose.position.x;}
         public double pozitie_y(){ return drive.pose.position.y;}
         public double pozitie_heading(){ return Math.toDegrees(drive.pose.heading.toDouble());}
@@ -200,19 +200,10 @@ public class teleop extends LinearOpMode {
         @Override
         public void run() {
             while (opModeIsActive() && !Thread.currentThread().isInterrupted()) {
-                if (resetRequested) {
-                    drive.pose = new Pose2d(new Vector2d(RESET_X, RESET_Y), Math.toRadians(RESET_H_DEG));
-                    resetRequested = false;
-                }
-
                 drive.updatePoseEstimate();
-
-                if (isRunning) {
-                    drive.setDrivePowers(new PoseVelocity2d(
-                            new Vector2d(-gamepad1.left_stick_y, -gamepad1.left_stick_x),
-                            -gamepad1.right_stick_x));
-                }
-
+                drive.setDrivePowers(new PoseVelocity2d(
+                        new Vector2d(-gamepad1.left_stick_y, -gamepad1.left_stick_x),
+                        -gamepad1.right_stick_x));
                 try {
                     Thread.sleep(5);
                 } catch (InterruptedException e) {

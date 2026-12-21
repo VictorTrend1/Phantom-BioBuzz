@@ -3,140 +3,112 @@ package org.firstinspires.ftc.teamcode.math;
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
-import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
-import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 
+import org.firstinspires.ftc.teamcode.systems.Shooter;
+import org.firstinspires.ftc.teamcode.systems.intake;
+import org.firstinspires.ftc.teamcode.systems.transfer;
+
 @Config
 @TeleOp(name = "Shooter PIDF Tuner", group = "Tuning")
-public class ShooterPIDFTuner extends OpMode {
+public class ShooterPIDFTuner extends LinearOpMode {
 
+    // Editabile live din FTC Dashboard
     public static double kP = 350.0;
     public static double kI = 0.0;
     public static double kD = 1.0;
     public static double kF = 13.0;
     public static double TARGET_VELOCITY = 1660.0;
 
-    private static final double DEFAULT_P      = 350.0;
-    private static final double DEFAULT_I      = 0.0;
-    private static final double DEFAULT_D      = 1.0;
-    private static final double DEFAULT_F      = 13.0;
+    private static final double DEFAULT_P = 350.0;
+    private static final double DEFAULT_I = 0.0;
+    private static final double DEFAULT_D = 1.0;
+    private static final double DEFAULT_F = 13.0;
     private static final double DEFAULT_TARGET = 1660.0;
 
-    private DcMotorEx flywheel;
-    private DcMotorEx flywheel2;
+    private transfer transfer;
+    private intake intake;
+    private Shooter shooter;
 
-    private FtcDashboard dashboard;
+    private DcMotorEx flywheel;
 
     private boolean flywheelRunning = false;
 
-    private double lastP = -1, lastI = -1, lastD = -1, lastF = -1;
+    private double lastP = Double.NaN, lastI = Double.NaN, lastD = Double.NaN, lastF = Double.NaN;
 
     private boolean prevA = false;
-    private boolean prevX = false;
     private boolean prevB = false;
+    private boolean prevX = false;
 
-    private String snapshot = "Press X to capture snapshot";
 
     @Override
-    public void init() {
-        dashboard = FtcDashboard.getInstance();
-        telemetry = new MultipleTelemetry(telemetry, dashboard.getTelemetry());
+    public void runOpMode() throws InterruptedException {
+        transfer = new transfer(hardwareMap);
+        intake = new intake(hardwareMap);
+        shooter = new Shooter(hardwareMap);
 
-        flywheel  = hardwareMap.get(DcMotorEx.class, "shooter1");
-        flywheel2 = hardwareMap.get(DcMotorEx.class, "shooter2");
+        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
+        flywheel = hardwareMap.get(DcMotorEx.class, "shooter1");
         flywheel.setDirection(DcMotorEx.Direction.FORWARD);
-        flywheel2.setDirection(DcMotorEx.Direction.REVERSE);
-
         flywheel.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        flywheel2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        flywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
 
         pushPIDF();
         flywheel.setVelocity(0);
-        flywheel2.setPower(0);
 
-        telemetry.addLine("Ready. A = toggle flywheel | B = reset | X = snapshot");
         telemetry.update();
-    }
 
-    @Override
-    public void loop() {
-        boolean currA = gamepad1.a;
-        if (currA && !prevA) {
-            flywheelRunning = !flywheelRunning;
-            if (flywheelRunning) {
-                flywheel.setVelocity(TARGET_VELOCITY);
-                flywheel2.setPower(flywheel.getPower());
-            } else {
-                flywheel.setVelocity(0);
-                flywheel2.setPower(0);
+        waitForStart();
+        if (isStopRequested()) return;
+
+        while (opModeIsActive()) {
+            boolean currA = gamepad1.a;
+            if (currA && !prevA) {
+                flywheelRunning = !flywheelRunning;
             }
-        }
-        prevA = currA;
+            prevA = currA;
 
-        boolean currB = gamepad1.b;
-        if (currB && !prevB) {
-            kP = DEFAULT_P;
-            kI = DEFAULT_I;
-            kD = DEFAULT_D;
-            kF = DEFAULT_F;
-            TARGET_VELOCITY = DEFAULT_TARGET;
-            pushPIDF();
-            if (flywheelRunning) {
-                flywheel.setVelocity(TARGET_VELOCITY);
-                flywheel2.setPower(flywheel.getPower());
+            boolean currB = gamepad1.b;
+            if (currB && !prevB) {
+                kP = DEFAULT_P;
+                kI = DEFAULT_I;
+                kD = DEFAULT_D;
+                kF = DEFAULT_F;
+                TARGET_VELOCITY = DEFAULT_TARGET;
             }
-        }
-        prevB = currB;
+            prevB = currB;
 
-        boolean currX = gamepad1.x;
-        if (currX && !prevX) {
-            snapshot = String.format(
-                    "P=%.1f  I=%.2f  D=%.2f  F=%.2f  | Target=%.0f  Actual=%.1f",
-                    kP, kI, kD, kF, TARGET_VELOCITY, flywheel.getVelocity()
-            );
-        }
-        prevX = currX;
-
-        if (pidfChanged()) {
-            pushPIDF();
-            if (flywheelRunning) {
-                flywheel.setVelocity(TARGET_VELOCITY);
-                flywheel2.setPower(flywheel.getPower());
+            if (pidfChanged()) {
+                pushPIDF();
             }
+
+            double target = flywheelRunning ? TARGET_VELOCITY : 0.0;
+            flywheel.setVelocity(target);
+
+            double currentVelocity = flywheel.getVelocity();
+            double error = target - currentVelocity;
+
+            boolean currX = gamepad1.x;
+            prevX = currX;
+
+            telemetry.addData("Target Velocity", target);
+            telemetry.addData("Current Velocity", currentVelocity);
+            telemetry.addData("Error", error);
+            telemetry.addData("kP", kP);
+            telemetry.addData("kI", kI);
+            telemetry.addData("kD", kD);
+            telemetry.addData("kF", kF);
+            telemetry.addData("Flywheel", flywheelRunning ? "RUNNING" : "STOPPED");
+            telemetry.update();
         }
 
-        double currentVelocity = flywheel.getVelocity();
-        double error = TARGET_VELOCITY - currentVelocity;
-
-        TelemetryPacket packet = new TelemetryPacket();
-        packet.put("Target Velocity", TARGET_VELOCITY);
-        packet.put("Current Velocity", currentVelocity);
-        packet.put("Error", error);
-        packet.put("kP", kP);
-        packet.put("kI", kI);
-        packet.put("kD", kD);
-        packet.put("kF", kF);
-        packet.put("Flywheel Running", flywheelRunning);
-        dashboard.sendTelemetryPacket(packet);
-
-        telemetry.addData("Target Velocity", TARGET_VELOCITY);
-        telemetry.addData("Current Velocity", "%.1f", currentVelocity);
-        telemetry.addData("Error", "%.1f", error);
-        telemetry.addData("PIDF", "P=%.1f  I=%.2f  D=%.2f  F=%.2f", kP, kI, kD, kF);
-        telemetry.addData("Flywheel", flywheelRunning ? "RUNNING" : "STOPPED");
-        telemetry.addData("Snapshot", snapshot);
-        telemetry.update();
-    }
-
-    @Override
-    public void stop() {
+        // Echivalentul lui stop(): LinearOpMode nu permite override la stop()
         flywheel.setVelocity(0);
-        flywheel2.setPower(0);
     }
 
     private boolean pidfChanged() {

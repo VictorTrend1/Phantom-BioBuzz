@@ -16,17 +16,13 @@ public class intake {
     }
 
     public void intake_on(){
-        motor_intake.setPower(1);
+        motor_intake.setPower(-1.0);
     }
     public void set_power(double pwr){
         motor_intake.setPower(pwr);
     }
     public void intake_off(){
         motor_intake.setPower(0);
-    }
-
-    public void intake_reverse(){
-        motor_intake.setPower(-1);
     }
 
 
