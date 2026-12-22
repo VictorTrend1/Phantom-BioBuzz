@@ -13,7 +13,7 @@ public class Shooter {
     private final Servo blocator;
     private DcMotorEx fly;
 
-    public static double TARGET_VEL = 1950;
+    public static double TARGET_VEL = 2150;
     public static double TOL = 40;
 
     public static double kP = 0.00045, kI = 0.0, kD = 0.0;

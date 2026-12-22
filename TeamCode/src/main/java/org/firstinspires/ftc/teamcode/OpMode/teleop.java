@@ -91,7 +91,7 @@ public class teleop extends LinearOpMode {
                 double trig = gamepad1.left_trigger - gamepad1.right_trigger;
                 intake.set_power(trig);
 
-                if (currentState == State.SCORARE && bila) {
+                if (currentState == State.INTAKE && bila) {
                     transfer.set_power(0);
                 } else {
                     transfer.set_power(trig * 0.9);
@@ -102,7 +102,7 @@ public class teleop extends LinearOpMode {
                         shooter.stop_all();
 
 
-                        if (spinEdge.rising(gamepad1.square )) {
+                        if (spinEdge.rising(gamepad1.left_bumper )) {
                             shooter.spinUp();
                             shootEdge.reset(gamepad1.cross);
                             deblocEdge.reset(gamepad1.circle);
@@ -120,13 +120,13 @@ public class teleop extends LinearOpMode {
                             shooter.deblocat();
                         }
 
-                        if (shootEdge.rising(gamepad1.cross)) {
+                        if (gamepad1.right_bumper && shooter.atSpeed()) {
                             shooters();
                             shooter.stop_all();
                             currentState = State.INTAKE;
                             break;
                         }
-                        if (spinEdge.rising(gamepad1.square)) {
+                        if (spinEdge.rising(gamepad1.left_bumper)) {
                             shooter.stop_all();
                             currentState = State.INTAKE;
                             break;
@@ -139,6 +139,8 @@ public class teleop extends LinearOpMode {
 //                telemetry.addData("At speed", shooter.at_speed());
                 telemetry.addData("Feeding", feeding);
                 telemetry.addData("Bila", bila);
+                telemetry.addData("Bila_geos", senzor.bila_jos());
+                telemetry.addData("distanta_geos", senzor.distant_jos());
                 telemetry.addData("Dist (mm)", "%.1f", senzor.distanta());
                 telemetry.addData("Floare", floare.isSus() ? "SUS" : "JOS");
                 telemetry.addData("Tureta", "%.3f", turetaPoz);
@@ -191,7 +193,7 @@ public class teleop extends LinearOpMode {
 
     public class drivetrainThread implements Runnable {
         final PinpointDrive drive =
-                new PinpointDrive(hardwareMap, new Pose2d(new Vector2d(0.0, 0.0), 0), false);
+                new PinpointDrive(hardwareMap, new Pose2d(new Vector2d(0.0, 0.0), 0), true);
 
         public double pozitie_x(){ return drive.pose.position.x;}
         public double pozitie_y(){ return drive.pose.position.y;}

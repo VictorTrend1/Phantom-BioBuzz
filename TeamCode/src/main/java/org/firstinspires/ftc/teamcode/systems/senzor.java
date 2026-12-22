@@ -10,13 +10,18 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 @Config
 public class senzor {
     RevColorSensorV3 senzor;
-    public static double threshold = 49; // mm
+    RevColorSensorV3 senzor_jos;
+    public static double threshold = 47; // mm
+    public static double threshold2 = 30;
 
-    public senzor(HardwareMap hw){
+    public senzor(HardwareMap hw){senzor_jos = hw.get(RevColorSensorV3.class,"senzor_intake");
+
         senzor = hw.get(RevColorSensorV3.class, "senzor");
     }
 
     public double distanta(){ return senzor.getDistance(DistanceUnit.MM); }
+    public double distant_jos(){return senzor_jos.getDistance(DistanceUnit.MM);}
 
     public boolean bila(){ return distanta() <= threshold; }
+    public boolean bila_jos(){return distant_jos()<=threshold2;}
 }
