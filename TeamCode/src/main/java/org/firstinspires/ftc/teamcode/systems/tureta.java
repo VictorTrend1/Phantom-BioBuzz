@@ -6,6 +6,9 @@ import com.qualcomm.robotcore.hardware.Servo;
 public class tureta {
 
     public Servo servo1;
+
+    private static final double POS_MIN = 0.0;
+    private static final double POS_MAX = 0.0;
     public static double poz_init = 0.5;
 
 
@@ -18,6 +21,13 @@ public class tureta {
     public void setPoz(double pos){
         servo1.setPosition(pos);
     }
+
+    public static double clamp(double v) {
+        if (v <= POS_MIN) return POS_MIN+0.01;
+        if (v >= POS_MAX) return POS_MAX-0.01;
+        return v;
+    }
+
 
 
 

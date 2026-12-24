@@ -1,60 +1,64 @@
 package org.firstinspires.ftc.teamcode.math;
 
 import com.acmerobotics.dashboard.config.Config;
-import com.acmerobotics.roadrunner.Pose2d;
+import com.acmerobotics.roadrunner.PoseVelocity2d;
+import com.acmerobotics.roadrunner.Vector2d;
 import com.qualcomm.robotcore.hardware.HardwareMap;
-
 import org.firstinspires.ftc.teamcode.PinpointDrive;
 import org.firstinspires.ftc.teamcode.systems.tureta;
-
 
 @Config
 public class TuretaAutoAim {
 
-    public static double SERVO_CENTER = 0.50;
-    public static double TURRET_DEG_PER_SERVO_RANGE = 350.0;
-    public static double SERVO_DIRECTION = 1.0;
-    public static double MARGIN_DEG = 0.5;
-
-    public static double TURRET_OFFSET_X = 0.0;
-    public static double TURRET_OFFSET_Y = 0.0;
-
-    public static double LATENCY_S = 0.04;
-    public static double VEL_FILTER = 0.4;
-    public static double PROJECTILE_SPEED = 0.0;
-
-    public static double FLIP_HYST_DEG = 15.0;
-    public static double SERVO_SPEED_DEG_PER_S = 300.0;
-    public static double AIM_TOL_DEG = 2.0;
-    public static double MAX_AIM_OMEGA_DEG_PER_S = 90.0;
-    public static double MIN_DIST = 3.0;
-    public static double SERVO_DEADBAND = 0.0005;
-
     private final tureta tureta;
-    private final PinpointDrive drive;
+    private PinpointDrive drive;
 
-    private volatile double targetX = 0.0;
-    private volatile double targetY = 0.0;
+    private double targetX = 0.0;
+    private double targetY = 0.0;
+
+    // false = auto-aim oprit, tureta ramane unde e
     private volatile boolean enabled = true;
-    private volatile double trimDeg = 0.0;
 
-    private volatile double requiredDeg = 0.0;
-    private volatile double commandedDeg = 0.0;
-    private volatile double estimatedDeg = 0.0;
-    private volatile boolean reachable = false;
-    private volatile double distance = 0.0;
-    private volatile double omega = 0.0;
+    private static final double SERVO_POS_MIN = 0.1;
+    private static final double SERVO_POS_MAX = 0.9;
+    private static final double SERVO_CENTER = 0.50;
+    private static final double SERVO_FULL_RANGE_DEG = 355.0;
 
-    private long lastNanos = 0;
-    private boolean hasLast = false;
-    private double lastX, lastY, lastH;
-    private double vx = 0.0, vy = 0.0;
-    private double lastCmdDeg = Double.NaN;
-    private double lastServoPos = Double.NaN;
+    private volatile double calculatedPos = SERVO_CENTER;
+
+    public static double GAIN = 1;
+    public static double TURN_P = 0.05;
+    public static double MIN_SPEED = 1.0;
+    public static double TURRET_OFFSET_MM = 9.337;
+
+    public static double CENTER_ZONE_X_MIN = 35;
+    public static double CENTER_ZONE_X_MAX = 97;
+
+    public static double AIM_Y_MIN = -28;
+    public static double AIM_Y_MAX = 22;
+
+    private PoseVelocity2d currentVelocity = new PoseVelocity2d(
+            new Vector2d(0, 0), 0);
 
     public TuretaAutoAim(HardwareMap hardwareMap, PinpointDrive drive) {
         this.tureta = new tureta(hardwareMap);
         this.drive = drive;
+    }
+
+    public void start() {
+        enabled = true;
+    }
+
+    public void stop() {
+        enabled = false;
+    }
+
+    public void toggle() {
+        enabled = !enabled;
+    }
+
+    public boolean isEnabled() {
+        return enabled;
     }
 
     public void setTarget(double x, double y) {
@@ -62,142 +66,133 @@ public class TuretaAutoAim {
         this.targetY = y;
     }
 
-    public void setEnabled(boolean on) { enabled = on; }
-    public boolean isEnabled()         { return enabled; }
-    public void toggle()               { enabled = !enabled; }
+    public void setVelocity(PoseVelocity2d velocity) {
+        if (velocity != null) {
+            this.currentVelocity = velocity;
+        }
+    }
 
-    public void addTrim(double deg)    { trimDeg += deg; }
-    public void resetTrim()            { trimDeg = 0.0; }
-    public double getTrim()            { return trimDeg; }
+    public static double maxAngle() {
+        return (SERVO_POS_MAX - SERVO_CENTER) * SERVO_FULL_RANGE_DEG;
+    }
 
-    private static double limitA() { return (0.0 - SERVO_CENTER) * TURRET_DEG_PER_SERVO_RANGE / SERVO_DIRECTION; }
-    private static double limitB() { return (1.0 - SERVO_CENTER) * TURRET_DEG_PER_SERVO_RANGE / SERVO_DIRECTION; }
-    private static double minDeg() { return Math.min(limitA(), limitB()) + MARGIN_DEG; }
-    private static double maxDeg() { return Math.max(limitA(), limitB()) - MARGIN_DEG; }
+    public static double minAngle() {
+        return (SERVO_POS_MIN - SERVO_CENTER) * SERVO_FULL_RANGE_DEG;
+    }
 
-    public void update() {
-        long now = System.nanoTime();
-        double dt = (lastNanos == 0) ? 0.0 : (now - lastNanos) * 1e-9;
-        lastNanos = now;
+    private double angleToServoPosition(double angleDegrees) {
+        double servoPos = SERVO_CENTER + angleDegrees / SERVO_FULL_RANGE_DEG;
+        return Math.max(SERVO_POS_MIN, Math.min(SERVO_POS_MAX, servoPos));
+    }
 
-        Pose2d pose = drive.pose;
-        double x = pose.position.x;
-        double y = pose.position.y;
-        double h = pose.heading.toDouble();
+    private double turretX() {
+        return drive.pose.position.x + TURRET_OFFSET_MM / 25.4 * Math.cos(drive.pose.heading.toDouble());
+    }
 
-        estimateVelocity(x, y, h, dt);
+    private double turretY() {
+        return drive.pose.position.y + TURRET_OFFSET_MM / 25.4 * Math.sin(drive.pose.heading.toDouble());
+    }
 
-        double cmd;
-        boolean ok = false;
+    public boolean isInNoMoveZone() {
+        double x = drive.pose.position.x;
+        double y = drive.pose.position.y;
+        boolean inCenterX = x >= CENTER_ZONE_X_MIN && x <= CENTER_ZONE_X_MAX;
+        boolean inAimY = y >= AIM_Y_MIN && y <= AIM_Y_MAX;
+        return inCenterX || !inAimY;
+    }
 
+    public boolean isInAimZone() {
+        return !isInNoMoveZone();
+    }
+
+
+
+    // 1/|v|, cu |v| limitat inferior la MIN_SPEED
+    private double inverseSpeed() {
+        double speed = Math.hypot(currentVelocity.linearVel.x, currentVelocity.linearVel.y);
+        return 1.0 / Math.max(speed, MIN_SPEED);
+    }
+
+    // P * 1/|v| * viteza unghiulara (grade/s)
+    private double turnCompensation() {
+        return TURN_P * inverseSpeed() * Math.toDegrees(currentVelocity.angVel);
+    }
+
+    public boolean calculate() {
+        if (isInNoMoveZone()) {
+            calculatedPos = SERVO_CENTER;
+            return false;
+        }
+
+        double deltaX = targetX - turretX();
+        double deltaY = targetY - turretY();
+
+        if (Math.hypot(deltaX, deltaY) < 0.001) {
+            return false;
+        }
+
+        double requiredTurretAngle = getHeadingError() * GAIN - turnCompensation();
+
+        if (Double.isNaN(requiredTurretAngle) || Double.isInfinite(requiredTurretAngle)) {
+            return false;
+        }
+
+        requiredTurretAngle = normalizeAngle(requiredTurretAngle);
+        calculatedPos = angleToServoPosition(requiredTurretAngle);
+        return requiredTurretAngle >= minAngle() && requiredTurretAngle <= maxAngle();
+    }
+
+    public void move() {
+        if (enabled) {
+            tureta.setPoz(calculatedPos);
+        }
+    }
+
+    public double getCalculatedPos() {
+        return calculatedPos;
+    }
+
+    public boolean aimToTarget(double TOLERANCE) {
         if (!enabled) {
-            cmd = 0.0;
-            requiredDeg = 0.0;
-            lastCmdDeg = Double.NaN;
-        } else {
-            double hp = h + omega * LATENCY_S;
-            double cos = Math.cos(hp);
-            double sin = Math.sin(hp);
-            double turretX = x + vx * LATENCY_S + TURRET_OFFSET_X * cos - TURRET_OFFSET_Y * sin;
-            double turretY = y + vy * LATENCY_S + TURRET_OFFSET_X * sin + TURRET_OFFSET_Y * cos;
+            return false; // oprit, nu misca servo-ul
+        }
+        boolean inRange = calculate();
+        move();
+        return inRange;
+    }
 
-            double aimX = targetX;
-            double aimY = targetY;
-            double dist = Math.hypot(aimX - turretX, aimY - turretY);
-            if (PROJECTILE_SPEED > 1e-6) {
-                for (int i = 0; i < 2; i++) {
-                    double t = dist / PROJECTILE_SPEED;
-                    aimX = targetX - vx * t;
-                    aimY = targetY - vy * t;
-                    dist = Math.hypot(aimX - turretX, aimY - turretY);
-                }
-            }
-            distance = dist;
-
-            if (dist < MIN_DIST) {
-                cmd = Double.isNaN(lastCmdDeg) ? 0.0 : lastCmdDeg;
-            } else {
-                double fieldAngle = Math.atan2(aimY - turretY, aimX - turretX);
-                double req = wrapDeg(Math.toDegrees(fieldAngle - hp) + trimDeg);
-
-                double lo = minDeg();
-                double hi = maxDeg();
-                cmd = clamp(req, lo, hi);
-
-
-                if (!Double.isNaN(lastCmdDeg) && Math.abs(cmd - lastCmdDeg) > 180.0
-                        && (cmd < lo + FLIP_HYST_DEG || cmd > hi - FLIP_HYST_DEG)) {
-                    cmd = (lastCmdDeg > (lo + hi) / 2.0) ? hi : lo;
-                }
-
-                ok = Math.abs(wrapDeg(req - cmd)) <= AIM_TOL_DEG;
-                requiredDeg = req;
-            }
-            lastCmdDeg = cmd;
+    public boolean isAimed(double toleranceDegrees) {
+        if (!enabled || isInNoMoveZone()) {
+            return false;
         }
 
-        double step = SERVO_SPEED_DEG_PER_S * dt;
-        estimatedDeg += clamp(cmd - estimatedDeg, -step, step);
-
-        commandedDeg = cmd;
-        reachable = ok;
-
-        double pos = angleToServo(cmd);
-        if (Double.isNaN(lastServoPos) || Math.abs(pos - lastServoPos) >= SERVO_DEADBAND) {
-            tureta.setPoz(pos);
-            lastServoPos = pos;
-        }
+        double a = getHeadingError();
+        return a >= minAngle() - toleranceDegrees && a <= maxAngle() + toleranceDegrees;
     }
 
-    private void estimateVelocity(double x, double y, double h, double dt) {
-        if (hasLast && dt > 1e-3 && dt < 0.25) {
-            double dx = x - lastX;
-            double dy = y - lastY;
-            double dh = wrapRad(h - lastH);
-            if (Math.hypot(dx, dy) > 6.0 || Math.abs(dh) > 1.0) {
-                // pose was reset / jumped, not real motion
-                vx = 0.0; vy = 0.0; omega = 0.0;
-            } else {
-                double a = clamp(VEL_FILTER, 0.05, 1.0);
-                vx += a * (dx / dt - vx);
-                vy += a * (dy / dt - vy);
-                omega += a * (dh / dt - omega);
-            }
-        } else {
-            vx = 0.0; vy = 0.0; omega = 0.0;
-        }
-        lastX = x; lastY = y; lastH = h;
-        hasLast = true;
+    public double getHeadingError() {
+        double deltaX = targetX - turretX();
+        double deltaY = targetY - turretY();
+
+        double destinationAngle = Math.toDegrees(Math.atan2(deltaY, deltaX));
+        return normalizeAngle(destinationAngle - getRobotHeading());
     }
 
-    public static double angleToServo(double turretDeg) {
-        double pos = SERVO_CENTER + SERVO_DIRECTION * turretDeg / TURRET_DEG_PER_SERVO_RANGE;
-        return clamp(pos, 0.0, 1.0);
+    public double getDistance() {
+        return Math.hypot(targetX - turretX(), targetY - turretY());
     }
 
-    public boolean isAimed() {
-        return enabled
-                && reachable
-                && Math.abs(estimatedDeg - commandedDeg) <= AIM_TOL_DEG
-                && Math.abs(Math.toDegrees(omega)) <= MAX_AIM_OMEGA_DEG_PER_S;
+    private double getRobotHeading() {
+        return Math.toDegrees(drive.pose.heading.toDouble());
     }
 
-    public boolean isReachable()      { return reachable; }
-    public double getRequiredAngle()  { return requiredDeg; }
-    public double getCommandedAngle() { return commandedDeg; }
-    public double getEstimatedAngle() { return estimatedDeg; }
-    public double getDistance()       { return distance; }
-    public tureta getTureta()         { return tureta; }
-
-    private static double wrapRad(double a) {
-        return Math.atan2(Math.sin(a), Math.cos(a));
+    private double normalizeAngle(double angle) {
+        while (angle > 180) angle -= 360;
+        while (angle < -180) angle += 360;
+        return angle;
     }
 
-    private static double wrapDeg(double a) {
-        return Math.toDegrees(wrapRad(Math.toRadians(a)));
-    }
-
-    private static double clamp(double v, double lo, double hi) {
-        return Math.max(lo, Math.min(hi, v));
+    public tureta getTureta() {
+        return tureta;
     }
 }

@@ -35,7 +35,7 @@ public class setpostion extends LinearOpMode {
         motor.setDirection(DcMotorSimple.Direction.FORWARD);
         tureta tureta = new tureta(hardwareMap);
 
-        servo = hardwareMap.get(Servo.class,"floare");
+        servo = hardwareMap.get(Servo.class,"tureta1");
         servo.setPosition(0.5);
         waitForStart();
         while(opModeIsActive()){
