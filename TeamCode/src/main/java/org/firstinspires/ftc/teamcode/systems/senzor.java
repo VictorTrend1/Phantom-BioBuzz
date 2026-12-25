@@ -14,8 +14,9 @@ public class senzor {
     public static double threshold = 47; // mm
     public static double threshold2 = 30;
 
-    public senzor(HardwareMap hw){senzor_jos = hw.get(RevColorSensorV3.class,"senzor_intake");
-
+    public senzor(HardwareMap hw){
+        
+        senzor_jos = hw.get(RevColorSensorV3.class,"senzor_intake");
         senzor = hw.get(RevColorSensorV3.class, "senzor");
     }
 
