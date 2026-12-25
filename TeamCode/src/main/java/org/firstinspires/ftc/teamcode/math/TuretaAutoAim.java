@@ -252,8 +252,9 @@ public class TuretaAutoAim {
     }
 
     private double normalizeAngle(double angle) {
-        while (angle > 180) angle -= 360;
-        while (angle < -180) angle += 360;
+        angle %= 360;
+        if (angle > 180) angle -= 360;
+        if (angle < -180) angle += 360;
         return angle;
     }
 }
