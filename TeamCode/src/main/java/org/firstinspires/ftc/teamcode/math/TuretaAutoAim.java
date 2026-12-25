@@ -38,7 +38,8 @@ public class TuretaAutoAim {
     private double calculatedPos = SERVO_CENTER;
     private volatile double lastPos = SERVO_CENTER;
     private double estimatedPos = SERVO_CENTER;
-    private double servoStep = 0.0;
+    private static final double MAX_LOOP_S = 0.05;
+    private double loopTolerance = 0.0;
     private long lastNanos = 0;
 
     public static double SERVO_FULL_RANGE_DEG = 355.0;
@@ -178,12 +179,14 @@ public class TuretaAutoAim {
         double dt = lastNanos == 0 ? 0.0 : (now - lastNanos) * 1e-9;
         lastNanos = now;
 
-        servoStep = SERVO_SPEED_DEG_PER_S * dt / SERVO_FULL_RANGE_DEG;
+        double servoStep = SERVO_SPEED_DEG_PER_S * dt / SERVO_FULL_RANGE_DEG;
         estimatedPos += Math.max(-servoStep, Math.min(servoStep, lastPos - estimatedPos));
+        // a single slow loop must not make a turret that is still turning look aligned
+        loopTolerance = SERVO_SPEED_DEG_PER_S * Math.min(dt, MAX_LOOP_S) / SERVO_FULL_RANGE_DEG;
     }
 
     private boolean isAligned() {
-        return Math.abs(calculatedPos - estimatedPos) <= AIM_TOL_DEG / SERVO_FULL_RANGE_DEG + servoStep;
+        return Math.abs(calculatedPos - estimatedPos) <= AIM_TOL_DEG / SERVO_FULL_RANGE_DEG + loopTolerance;
     }
 
     private boolean calculate() {
