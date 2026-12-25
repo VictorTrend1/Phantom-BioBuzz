@@ -23,6 +23,9 @@ import org.firstinspires.ftc.teamcode.systems.transfer;
 public class teleop extends LinearOpMode {
     public enum State {INTAKE, SCORARE}
 
+    // true = keeps the position from the auto, false = starts from 0, 0, 0
+    public static boolean KEEP_AUTO_POSITION = false;
+
     public static double REARM_MS = 250;
     public static double CANCEL_IGNORE_MS = 300;
     public static double BUTTON_COOLDOWN_MS = 200;
@@ -181,7 +184,7 @@ public class teleop extends LinearOpMode {
 
     public class drivetrainThread implements Runnable {
         final PinpointDrive drive =
-                new PinpointDrive(hardwareMap, new Pose2d(new Vector2d(0.0, 0.0), 0), true);
+                new PinpointDrive(hardwareMap, new Pose2d(new Vector2d(0.0, 0.0), 0), !KEEP_AUTO_POSITION);
         final TuretaAutoAim autoAim = new TuretaAutoAim(hardwareMap, drive,
                 45, -1.5,       // tinta x, y
                 35, 97,         // nono square x min, max
