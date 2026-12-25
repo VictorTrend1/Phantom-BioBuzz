@@ -23,6 +23,7 @@ public class auto_example extends auto_base {
         run(
                 together(
                         goTo(11.5, -3.37, -30),
+                        intakeHold(),
                         shooterOn()
                 ),
                 shoot(3000, 2000)
@@ -33,7 +34,7 @@ public class auto_example extends auto_base {
                 goTo(-1.9, 15.49, 90),
                 intakeOn(),
                 goSlow(-1.9, 29.9, 90, 0.25),
-                intakeOff()
+                intakeHold()
         );
 
         // ===== drive back + spin up =====

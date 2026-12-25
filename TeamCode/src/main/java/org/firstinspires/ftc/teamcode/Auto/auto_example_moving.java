@@ -4,7 +4,6 @@ import com.acmerobotics.roadrunner.Pose2d;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
 import org.firstinspires.ftc.teamcode.math.TuretaAutoAim;
-import org.firstinspires.ftc.teamcode.systems.senzor;
 
 // Shoots while rolling. Before using it:
 // 1. auto_example must work first
@@ -15,7 +14,6 @@ public class auto_example_moving extends auto_base {
     @Override
     public void runOpMode() {
         initRobot(new Pose2d(0, 0, 0));
-        senzor senzor = new senzor(hardwareMap);
         tureta = new TuretaAutoAim(hardwareMap, drive,
                 30.6, -14.4,    // target x, y (estimate, measure it)
                 35, 97,         // nono square x min, max
