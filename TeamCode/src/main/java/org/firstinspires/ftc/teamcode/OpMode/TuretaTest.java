@@ -24,7 +24,7 @@ public class TuretaTest extends LinearOpMode {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
         PinpointDrive drive = new PinpointDrive(hardwareMap, new Pose2d(0, 0, 0), true);
-        TuretaAutoAim autoAim = new TuretaAutoAim(hardwareMap, drive);
+        TuretaAutoAim autoAim = new TuretaAutoAim(hardwareMap, drive, TARGET_X, TARGET_Y);
 
         boolean aiming = false;
         boolean lastA = false, lastLeft = false, lastRight = false, lastX = false;
@@ -38,7 +38,6 @@ public class TuretaTest extends LinearOpMode {
                     -gamepad1.right_stick_x));
 
             PoseVelocity2d velocity = drive.updatePoseEstimate();
-            autoAim.setVelocity(velocity);
 
             if (gamepad1.y) {
                 drive.pose = new Pose2d(0, 0, 0);
@@ -52,7 +51,8 @@ public class TuretaTest extends LinearOpMode {
 
             boolean inRaza = false;
             if (aiming) {
-                inRaza = autoAim.aimToTarget();
+                autoAim.update(velocity, true);
+                inRaza = autoAim.isInRaza();
             } else {
                 // calibrare: dpad stanga/dreapta muta servo-ul, X il centreaza
                 boolean changed = false;

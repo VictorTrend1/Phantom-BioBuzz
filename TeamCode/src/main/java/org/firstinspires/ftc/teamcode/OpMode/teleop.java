@@ -23,14 +23,9 @@ import org.firstinspires.ftc.teamcode.systems.transfer;
 public class teleop extends LinearOpMode {
     public enum State {INTAKE, SCORARE}
 
-    public static double TURETA_CENTRU = 0.5;
-
     public static double TARGET_X = 45;
     public static double TARGET_Y = -1.5;
 
-    // true = tureta urmareste tinta si in INTAKE, ca sa fie deja aliniata la SCORARE
-    public static boolean URMARIRE_INTAKE = false;
-    public static boolean VERIFICA_TINTA = true;
     public static double REARMARE_MS = 250;
     public static double IGNORA_ANULARE_MS = 300;
 
@@ -54,7 +49,7 @@ public class teleop extends LinearOpMode {
         Thread thread2 = new Thread(thread2Class);
 
         shooter.stop_all();
-        thread2Class.autoAim.setPoz(TURETA_CENTRU);
+        thread2Class.autoAim.centreaza();
         floare.sus();
 
         Edge spinEdge   = new Edge();
@@ -116,7 +111,7 @@ public class teleop extends LinearOpMode {
                             shooter.deblocat();
                         }
                         if (gamepad1.right_bumper && shooter.atSpeed()
-                                && (thread2Class.poateTrage() || gamepad1.cross)) {
+                                && (thread2Class.autoAim.poateTrage() || gamepad1.cross)) {
                             shooters();
                             shooter.stop_all();
                             armat = true;
@@ -138,7 +133,7 @@ public class teleop extends LinearOpMode {
                 telemetry.addData("Dist (mm)", "%.1f", distSus);
                 telemetry.addData("Floare", floare.isSus() ? "SUS" : "JOS");
                 telemetry.addData("Tureta ", thread2Class.autoAim.isEnabled() ? "AUTO" : "MANUAL");
-                telemetry.addData("Poate trage", thread2Class.poateTrage());
+                telemetry.addData("Poate trage", thread2Class.autoAim.poateTrage());
                 telemetry.addData("X", "%.2f", thread2Class.pozitie_x());
                 telemetry.addData("Y", "%.2f", thread2Class.pozitie_y());
                 telemetry.addData("Heading", "%.2f", thread2Class.pozitie_heading());
@@ -187,14 +182,11 @@ public class teleop extends LinearOpMode {
     public class drivetrainThread implements Runnable {
         final PinpointDrive drive =
                 new PinpointDrive(hardwareMap, new Pose2d(new Vector2d(0.0, 0.0), 0), true);
-        final TuretaAutoAim autoAim = new TuretaAutoAim(hardwareMap, drive);
-
-        private volatile boolean inRaza = false;
+        final TuretaAutoAim autoAim = new TuretaAutoAim(hardwareMap, drive, TARGET_X, TARGET_Y);
 
         private final Edge autoEdge  = new Edge();
         private final Edge resetEdge = new Edge();
 
-        public boolean poateTrage() { return !VERIFICA_TINTA || !autoAim.isEnabled() || inRaza; }
         public double pozitie_x() { return drive.pose.position.x; }
         public double pozitie_y() { return drive.pose.position.y; }
         public double pozitie_heading() { return Math.toDegrees(drive.pose.heading.toDouble()); }
@@ -222,22 +214,10 @@ public class teleop extends LinearOpMode {
         }
 
         private void updateTureta(PoseVelocity2d velocity) {
-            autoAim.setTarget(TARGET_X, TARGET_Y);
-            autoAim.setVelocity(velocity);
-            inRaza = autoAim.calculate();
             if (autoEdge.rising(gamepad1.square)) {
                 autoAim.toggle();
             }
-            boolean urmareste = URMARIRE_INTAKE && autoAim.isEnabled();
-            if (currentState != State.SCORARE && !urmareste) {
-                return;
-            }
-
-            if (autoAim.isEnabled()) {
-                autoAim.move();
-            } else {
-                autoAim.setPoz(TURETA_CENTRU);
-            }
+            autoAim.update(velocity, currentState == State.SCORARE);
         }
     }
 }

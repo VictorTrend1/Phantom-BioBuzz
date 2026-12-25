@@ -14,17 +14,23 @@ public class TuretaAutoAim {
     private final tureta tureta;
     private final PinpointDrive drive;
 
-    private double targetX = 0.0;
-    private double targetY = 0.0;
+    private volatile double targetX;
+    private volatile double targetY;
 
-    // false = auto-aim oprit, tureta ramane unde e
+    private volatile double zoneXMin = CENTER_ZONE_X_MIN;
+    private volatile double zoneXMax = CENTER_ZONE_X_MAX;
+    private volatile double aimYMin = AIM_Y_MIN;
+    private volatile double aimYMax = AIM_Y_MAX;
+
+    // false = manual, tureta sta pe TURETA_CENTRU
     private volatile boolean enabled = true;
+    private volatile boolean inRaza = false;
 
     private static final double SERVO_POS_MIN = 0.1;
     private static final double SERVO_POS_MAX = 0.9;
     private static final double SERVO_CENTER = 0.50;
 
-    private volatile double calculatedPos = SERVO_CENTER;
+    private double calculatedPos = SERVO_CENTER;
     private volatile double lastPos = SERVO_CENTER;
     private double estimatedPos = SERVO_CENTER;
     private double servoStep = 0.0;
@@ -41,6 +47,10 @@ public class TuretaAutoAim {
     public static boolean AIM_IN_NO_ZONE = false;
     public static double SERVO_SPEED_DEG_PER_S = 300.0;
     public static double AIM_TOL_DEG = 2.0;
+    public static double TURETA_CENTRU = 0.5;
+    // true = tureta urmareste tinta si in INTAKE, ca sa fie deja aliniata la SCORARE
+    public static boolean URMARIRE_INTAKE = false;
+    public static boolean VERIFICA_TINTA = true;
 
     //nono square
     public static double CENTER_ZONE_X_MIN = 35;
@@ -52,9 +62,31 @@ public class TuretaAutoAim {
     private PoseVelocity2d currentVelocity = new PoseVelocity2d(
             new Vector2d(0, 0), 0);
 
-    public TuretaAutoAim(HardwareMap hardwareMap, PinpointDrive drive) {
+    public TuretaAutoAim(HardwareMap hardwareMap, PinpointDrive drive, double targetX, double targetY) {
         this.tureta = new tureta(hardwareMap);
         this.drive = drive;
+        setTarget(targetX, targetY);
+    }
+
+    public void update(PoseVelocity2d velocity, boolean shooterPornit) {
+        if (velocity != null) {
+            currentVelocity = velocity;
+        }
+
+        updateEstimate();
+        inRaza = calculate() && isAligned();
+
+        if (shooterPornit || (URMARIRE_INTAKE && enabled)) {
+            move();
+        }
+    }
+
+    public boolean poateTrage() {
+        return !VERIFICA_TINTA || !enabled || inRaza;
+    }
+
+    public boolean isInRaza() {
+        return inRaza;
     }
 
     public void toggle() {
@@ -70,10 +102,20 @@ public class TuretaAutoAim {
         this.targetY = y;
     }
 
-    public void setVelocity(PoseVelocity2d velocity) {
-        if (velocity != null) {
-            this.currentVelocity = velocity;
-        }
+    public void setZone(double xMin, double xMax, double yMin, double yMax) {
+        zoneXMin = xMin;
+        zoneXMax = xMax;
+        aimYMin = yMin;
+        aimYMax = yMax;
+    }
+
+    public void setPoz(double poz) {
+        lastPos = poz;
+        tureta.setPoz(poz);
+    }
+
+    public void centreaza() {
+        setPoz(TURETA_CENTRU);
     }
 
     private static double maxAngle() {
@@ -100,8 +142,8 @@ public class TuretaAutoAim {
     private boolean isInNoMoveZone() {
         double x = drive.pose.position.x;
         double y = drive.pose.position.y;
-        boolean inCenterX = x >= CENTER_ZONE_X_MIN && x <= CENTER_ZONE_X_MAX;
-        boolean inAimY = y >= AIM_Y_MIN && y <= AIM_Y_MAX;
+        boolean inCenterX = x >= zoneXMin && x <= zoneXMax;
+        boolean inAimY = y >= aimYMin && y <= aimYMax;
         return inCenterX || !inAimY;
     }
 
@@ -129,9 +171,7 @@ public class TuretaAutoAim {
         return Math.abs(calculatedPos - estimatedPos) <= AIM_TOL_DEG / SERVO_FULL_RANGE_DEG + servoStep;
     }
 
-    public boolean calculate() {
-        updateEstimate();
-
+    private boolean calculate() {
         boolean noMoveZone = isInNoMoveZone();
         if (noMoveZone && !AIM_IN_NO_ZONE) {
             calculatedPos = lastPos;
@@ -157,31 +197,19 @@ public class TuretaAutoAim {
         } else {
             calculatedPos = angleToServoPosition(requiredTurretAngle);
         }
-        return !noMoveZone && reachable && isAligned();
+        return !noMoveZone && reachable;
     }
 
-    public void move() {
+    private void move() {
         if (enabled) {
             setPoz(calculatedPos);
+        } else {
+            centreaza();
         }
-    }
-
-    public void setPoz(double poz) {
-        lastPos = poz;
-        tureta.setPoz(poz);
     }
 
     private boolean isAtLimit() {
         return lastPos == SERVO_POS_MIN || lastPos == SERVO_POS_MAX;
-    }
-
-    public boolean aimToTarget() {
-        if (!enabled) {
-            return false; // oprit, nu misca servo-ul
-        }
-        boolean inRange = calculate();
-        move();
-        return inRange;
     }
 
     private double angleToTarget(double leadSeconds, double flightSeconds) {
