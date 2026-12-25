@@ -14,13 +14,18 @@ public class TuretaAutoAim {
     private final tureta tureta;
     private final PinpointDrive drive;
 
+    private final double targetInitX;
+    private final double targetInitY;
     private volatile double targetX;
     private volatile double targetY;
 
-    private volatile double zoneXMin = CENTER_ZONE_X_MIN;
-    private volatile double zoneXMax = CENTER_ZONE_X_MAX;
-    private volatile double aimYMin = AIM_Y_MIN;
-    private volatile double aimYMax = AIM_Y_MAX;
+    private volatile double zoneXMin;
+    private volatile double zoneXMax;
+    private volatile double aimYMin;
+    private volatile double aimYMax;
+
+    private volatile boolean urmarireIntake;
+    private volatile boolean verificaTinta;
 
     // false = manual, tureta sta pe TURETA_CENTRU
     private volatile boolean enabled = true;
@@ -48,24 +53,22 @@ public class TuretaAutoAim {
     public static double SERVO_SPEED_DEG_PER_S = 300.0;
     public static double AIM_TOL_DEG = 2.0;
     public static double TURETA_CENTRU = 0.5;
-    // true = tureta urmareste tinta si in INTAKE, ca sa fie deja aliniata la SCORARE
-    public static boolean URMARIRE_INTAKE = false;
-    public static boolean VERIFICA_TINTA = true;
-
-    //nono square
-    public static double CENTER_ZONE_X_MIN = 35;
-    public static double CENTER_ZONE_X_MAX = 97;
-//zona aia buna
-    public static double AIM_Y_MIN = -28;
-    public static double AIM_Y_MAX = 22;
 
     private PoseVelocity2d currentVelocity = new PoseVelocity2d(
             new Vector2d(0, 0), 0);
 
-    public TuretaAutoAim(HardwareMap hardwareMap, PinpointDrive drive, double targetX, double targetY) {
+    public TuretaAutoAim(HardwareMap hardwareMap, PinpointDrive drive,
+                         double targetX, double targetY,
+                         double zoneXMin, double zoneXMax, double aimYMin, double aimYMax,
+                         boolean urmarireIntake, boolean verificaTinta) {
         this.tureta = new tureta(hardwareMap);
         this.drive = drive;
+        this.targetInitX = targetX;
+        this.targetInitY = targetY;
         setTarget(targetX, targetY);
+        setZone(zoneXMin, zoneXMax, aimYMin, aimYMax);
+        setUrmarireIntake(urmarireIntake);
+        setVerificaTinta(verificaTinta);
     }
 
     public void update(PoseVelocity2d velocity, boolean shooterPornit) {
@@ -76,13 +79,13 @@ public class TuretaAutoAim {
         updateEstimate();
         inRaza = calculate() && isAligned();
 
-        if (shooterPornit || (URMARIRE_INTAKE && enabled)) {
+        if (shooterPornit || urmarireIntake || !enabled) {
             move();
         }
     }
 
     public boolean poateTrage() {
-        return !VERIFICA_TINTA || !enabled || inRaza;
+        return !verificaTinta || !enabled || inRaza;
     }
 
     public boolean isInRaza() {
@@ -102,11 +105,23 @@ public class TuretaAutoAim {
         this.targetY = y;
     }
 
+    public void resetTarget() {
+        setTarget(targetInitX, targetInitY);
+    }
+
     public void setZone(double xMin, double xMax, double yMin, double yMax) {
         zoneXMin = xMin;
         zoneXMax = xMax;
         aimYMin = yMin;
         aimYMax = yMax;
+    }
+
+    public void setUrmarireIntake(boolean urmarireIntake) {
+        this.urmarireIntake = urmarireIntake;
+    }
+
+    public void setVerificaTinta(boolean verificaTinta) {
+        this.verificaTinta = verificaTinta;
     }
 
     public void setPoz(double poz) {

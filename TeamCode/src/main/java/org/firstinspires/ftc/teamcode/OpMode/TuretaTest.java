@@ -24,7 +24,11 @@ public class TuretaTest extends LinearOpMode {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
         PinpointDrive drive = new PinpointDrive(hardwareMap, new Pose2d(0, 0, 0), true);
-        TuretaAutoAim autoAim = new TuretaAutoAim(hardwareMap, drive, TARGET_X, TARGET_Y);
+        TuretaAutoAim autoAim = new TuretaAutoAim(hardwareMap, drive,
+                TARGET_X, TARGET_Y,
+                35, 97,
+                -28, 22,
+                false, true);
 
         boolean aiming = false;
         boolean lastA = false, lastLeft = false, lastRight = false, lastX = false;

@@ -23,11 +23,9 @@ import org.firstinspires.ftc.teamcode.systems.transfer;
 public class teleop extends LinearOpMode {
     public enum State {INTAKE, SCORARE}
 
-    public static double TARGET_X = 45;
-    public static double TARGET_Y = -1.5;
-
     public static double REARMARE_MS = 250;
     public static double IGNORA_ANULARE_MS = 300;
+    public static double PAUZA_BUTON_MS = 200;
 
     private intake intake;
     private transfer transfer;
@@ -166,11 +164,13 @@ public class teleop extends LinearOpMode {
     }
 
     public static final class Edge {
+        private final ElapsedTime timer = new ElapsedTime();
         private boolean prev = false;
 
         public boolean rising(boolean now) {
-            boolean r = now && !prev;
+            boolean r = now && !prev && timer.milliseconds() >= PAUZA_BUTON_MS;
             prev = now;
+            if (r) timer.reset();
             return r;
         }
 
@@ -182,10 +182,15 @@ public class teleop extends LinearOpMode {
     public class drivetrainThread implements Runnable {
         final PinpointDrive drive =
                 new PinpointDrive(hardwareMap, new Pose2d(new Vector2d(0.0, 0.0), 0), true);
-        final TuretaAutoAim autoAim = new TuretaAutoAim(hardwareMap, drive, TARGET_X, TARGET_Y);
+        final TuretaAutoAim autoAim = new TuretaAutoAim(hardwareMap, drive,
+                45, -1.5,       // tinta x, y
+                35, 97,         // nono square x min, max
+                -28, 22,        // zona aia buna y min, max
+                false, true);   // urmarire in INTAKE, verifica tinta
 
         private final Edge autoEdge  = new Edge();
         private final Edge resetEdge = new Edge();
+        private final Edge tintaEdge = new Edge();
 
         public double pozitie_x() { return drive.pose.position.x; }
         public double pozitie_y() { return drive.pose.position.y; }
@@ -201,15 +206,23 @@ public class teleop extends LinearOpMode {
                 PoseVelocity2d velocity = drive.updatePoseEstimate();
 
                 updateTureta(velocity);
-                if (resetEdge.rising(gamepad1.dpad_up)) {
-                    drive.pose = new Pose2d(new Vector2d(0.0, 0.0), 0);
-                }
+                updateRepere();
 
                 try {
                     Thread.sleep(5);
                 } catch (InterruptedException e) {
                     break;
                 }
+            }
+        }
+
+        private void updateRepere() {
+            if (resetEdge.rising(gamepad1.dpad_up)) {
+                drive.pose = new Pose2d(new Vector2d(0.0, 0.0), 0);
+                autoAim.resetTarget();
+            }
+            if (tintaEdge.rising(gamepad1.dpad_right)) {
+                autoAim.setTarget(pozitie_x(), pozitie_y());
             }
         }
 
