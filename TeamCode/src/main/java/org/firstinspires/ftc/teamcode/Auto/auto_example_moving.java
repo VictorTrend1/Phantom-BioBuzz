@@ -5,10 +5,7 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
 import org.firstinspires.ftc.teamcode.math.TuretaAutoAim;
 
-// Shoots while rolling. Before using it:
-// 1. auto_example must work first
-// 2. measure the real target x, y
-// 3. tune FLIGHT_TIME_S in TuretaAutoAim
+
 @Autonomous(name = "auto_example_moving")
 public class auto_example_moving extends auto_base {
     @Override
