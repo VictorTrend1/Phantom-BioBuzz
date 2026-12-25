@@ -15,7 +15,7 @@ public class transfer {
         mtransfer.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
     }
 
-    public void on(){ mtransfer.setPower(-0.9); }
+    public void on(){ mtransfer.setPower(-1.0); }
     public void set_power(double pwr){ mtransfer.setPower(pwr); }
     public void off(){ mtransfer.setPower(0); }
 }

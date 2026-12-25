@@ -87,7 +87,7 @@ public class teleop extends LinearOpMode {
                 if (currentState == State.INTAKE && bila) {
                     transfer.set_power(0);
                 } else {
-                    transfer.set_power(trig * 0.9);
+                    transfer.set_power(trig);
                 }
 
                 switch (currentState) {
