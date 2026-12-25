@@ -28,7 +28,9 @@ public class teleop extends LinearOpMode {
     public static double TARGET_X = 45;
     public static double TARGET_Y = -1.5;
 
-    public static boolean VERIFICA_TINTA = false;
+    // true = tureta urmareste tinta si in INTAKE, ca sa fie deja aliniata la SCORARE
+    public static boolean URMARIRE_INTAKE = false;
+    public static boolean VERIFICA_TINTA = true;
     public static double REARMARE_MS = 250;
     public static double IGNORA_ANULARE_MS = 300;
 
@@ -226,7 +228,8 @@ public class teleop extends LinearOpMode {
             if (autoEdge.rising(gamepad1.square)) {
                 autoAim.toggle();
             }
-            if (currentState != State.SCORARE) {
+            boolean urmareste = URMARIRE_INTAKE && autoAim.isEnabled();
+            if (currentState != State.SCORARE && !urmareste) {
                 return;
             }
 

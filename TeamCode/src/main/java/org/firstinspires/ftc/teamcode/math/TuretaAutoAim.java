@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.math;
 
 import com.acmerobotics.dashboard.config.Config;
+import com.acmerobotics.roadrunner.Pose2d;
 import com.acmerobotics.roadrunner.PoseVelocity2d;
 import com.acmerobotics.roadrunner.Vector2d;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -22,18 +23,29 @@ public class TuretaAutoAim {
     private static final double SERVO_POS_MIN = 0.1;
     private static final double SERVO_POS_MAX = 0.9;
     private static final double SERVO_CENTER = 0.50;
-    private static final double SERVO_FULL_RANGE_DEG = 355.0;
 
     private volatile double calculatedPos = SERVO_CENTER;
+    private volatile double lastPos = SERVO_CENTER;
+    private double estimatedPos = SERVO_CENTER;
+    private double servoStep = 0.0;
+    private long lastNanos = 0;
 
-    public static double GAIN = 1;
+    public static double SERVO_FULL_RANGE_DEG = 355.0;
+    public static double CENTER_TRIM_DEG = 0.0;
+    public static double TURRET_OFFSET_X = 9.337 / 25.4;
+    public static double TURRET_OFFSET_Y = 0.0;
+    public static double LATENCY_S = 0.0;
+    public static double FLIGHT_TIME_S = 0.0;
     public static double TURN_P = 0.05;
     public static double MIN_SPEED = 1.0;
-    public static double TURRET_OFFSET_MM = 9.337;
+    public static boolean AIM_IN_NO_ZONE = false;
+    public static double SERVO_SPEED_DEG_PER_S = 300.0;
+    public static double AIM_TOL_DEG = 2.0;
 
+    //nono square
     public static double CENTER_ZONE_X_MIN = 35;
     public static double CENTER_ZONE_X_MAX = 97;
-
+//zona aia buna
     public static double AIM_Y_MIN = -28;
     public static double AIM_Y_MAX = 22;
 
@@ -77,12 +89,12 @@ public class TuretaAutoAim {
         return Math.max(SERVO_POS_MIN, Math.min(SERVO_POS_MAX, servoPos));
     }
 
-    private double turretX() {
-        return drive.pose.position.x + TURRET_OFFSET_MM / 25.4 * Math.cos(drive.pose.heading.toDouble());
+    private double turretX(double x, double heading) {
+        return x + TURRET_OFFSET_X * Math.cos(heading) - TURRET_OFFSET_Y * Math.sin(heading);
     }
 
-    private double turretY() {
-        return drive.pose.position.y + TURRET_OFFSET_MM / 25.4 * Math.sin(drive.pose.heading.toDouble());
+    private double turretY(double y, double heading) {
+        return y + TURRET_OFFSET_X * Math.sin(heading) + TURRET_OFFSET_Y * Math.cos(heading);
     }
 
     private boolean isInNoMoveZone() {
@@ -104,9 +116,25 @@ public class TuretaAutoAim {
         return TURN_P * inverseSpeed() * Math.toDegrees(currentVelocity.angVel);
     }
 
+    private void updateEstimate() {
+        long now = System.nanoTime();
+        double dt = lastNanos == 0 ? 0.0 : (now - lastNanos) * 1e-9;
+        lastNanos = now;
+
+        servoStep = SERVO_SPEED_DEG_PER_S * dt / SERVO_FULL_RANGE_DEG;
+        estimatedPos += Math.max(-servoStep, Math.min(servoStep, lastPos - estimatedPos));
+    }
+
+    private boolean isAligned() {
+        return Math.abs(calculatedPos - estimatedPos) <= AIM_TOL_DEG / SERVO_FULL_RANGE_DEG + servoStep;
+    }
+
     public boolean calculate() {
-        if (isInNoMoveZone()) {
-            calculatedPos = SERVO_CENTER;
+        updateEstimate();
+
+        boolean noMoveZone = isInNoMoveZone();
+        if (noMoveZone && !AIM_IN_NO_ZONE) {
+            calculatedPos = lastPos;
             return false;
         }
 
@@ -114,25 +142,37 @@ public class TuretaAutoAim {
             return false;
         }
 
-        double requiredTurretAngle = getHeadingError() * GAIN - turnCompensation();
+        double requiredTurretAngle = angleToTarget(LATENCY_S, FLIGHT_TIME_S) + CENTER_TRIM_DEG - turnCompensation();
 
         if (Double.isNaN(requiredTurretAngle) || Double.isInfinite(requiredTurretAngle)) {
             return false;
         }
 
         requiredTurretAngle = normalizeAngle(requiredTurretAngle);
-        calculatedPos = angleToServoPosition(requiredTurretAngle);
-        return requiredTurretAngle >= minAngle() && requiredTurretAngle <= maxAngle();
+        boolean reachable = requiredTurretAngle >= minAngle() && requiredTurretAngle <= maxAngle();
+
+        // tinta e in spate: daca tureta e deja la o limita, ramane acolo in loc sa se intoarca degeaba
+        if (!reachable && isAtLimit()) {
+            calculatedPos = lastPos;
+        } else {
+            calculatedPos = angleToServoPosition(requiredTurretAngle);
+        }
+        return !noMoveZone && reachable && isAligned();
     }
 
     public void move() {
         if (enabled) {
-            tureta.setPoz(calculatedPos);
+            setPoz(calculatedPos);
         }
     }
 
     public void setPoz(double poz) {
+        lastPos = poz;
         tureta.setPoz(poz);
+    }
+
+    private boolean isAtLimit() {
+        return lastPos == SERVO_POS_MIN || lastPos == SERVO_POS_MAX;
     }
 
     public boolean aimToTarget() {
@@ -144,20 +184,28 @@ public class TuretaAutoAim {
         return inRange;
     }
 
-    public double getHeadingError() {
-        double deltaX = targetX - turretX();
-        double deltaY = targetY - turretY();
+    private double angleToTarget(double leadSeconds, double flightSeconds) {
+        Pose2d pose = drive.pose;
+        double x = pose.position.x + currentVelocity.linearVel.x * leadSeconds;
+        double y = pose.position.y + currentVelocity.linearVel.y * leadSeconds;
+        double heading = pose.heading.toDouble() + currentVelocity.angVel * leadSeconds;
+
+        double deltaX = targetX - currentVelocity.linearVel.x * flightSeconds - turretX(x, heading);
+        double deltaY = targetY - currentVelocity.linearVel.y * flightSeconds - turretY(y, heading);
 
         double destinationAngle = Math.toDegrees(Math.atan2(deltaY, deltaX));
-        return normalizeAngle(destinationAngle - getRobotHeading());
+        return normalizeAngle(destinationAngle - Math.toDegrees(heading));
+    }
+
+    public double getHeadingError() {
+        return angleToTarget(0, 0);
     }
 
     public double getDistance() {
-        return Math.hypot(targetX - turretX(), targetY - turretY());
-    }
-
-    private double getRobotHeading() {
-        return Math.toDegrees(drive.pose.heading.toDouble());
+        Pose2d pose = drive.pose;
+        double heading = pose.heading.toDouble();
+        return Math.hypot(targetX - turretX(pose.position.x, heading),
+                targetY - turretY(pose.position.y, heading));
     }
 
     private double normalizeAngle(double angle) {

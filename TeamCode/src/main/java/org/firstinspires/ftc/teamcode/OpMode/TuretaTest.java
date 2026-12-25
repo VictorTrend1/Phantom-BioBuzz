@@ -73,7 +73,7 @@ public class TuretaTest extends LinearOpMode {
             telemetry.addData("auto-aim", aiming ? "ON" : "OFF");
             telemetry.addData("in raza", inRaza);
             telemetry.addData("servo manual", manualPos);
-            telemetry.addData("unghi manual", (manualPos - 0.5) * 355);
+            telemetry.addData("unghi manual", (manualPos - 0.5) * TuretaAutoAim.SERVO_FULL_RANGE_DEG);
             telemetry.addData("x", drive.pose.position.x);
             telemetry.addData("y", drive.pose.position.y);
             telemetry.addData("heading", Math.toDegrees(drive.pose.heading.toDouble()));
