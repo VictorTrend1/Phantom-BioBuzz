@@ -57,7 +57,7 @@ public class TuretaTest extends LinearOpMode {
             boolean inRaza = false;
             if (aiming) {
                 autoAim.update(velocity, true);
-                inRaza = autoAim.isInRaza();
+                inRaza = autoAim.isInRange();
             } else {
                 // calibrare: dpad stanga/dreapta muta servo-ul, X il centreaza
                 boolean changed = false;

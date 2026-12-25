@@ -24,12 +24,12 @@ public class TuretaAutoAim {
     private volatile double aimYMin;
     private volatile double aimYMax;
 
-    private volatile boolean urmarireIntake;
-    private volatile boolean verificaTinta;
+    private volatile boolean trackInIntake;
+    private volatile boolean checkAim;
 
     // false = manual, tureta sta pe TURETA_CENTRU
     private volatile boolean enabled = true;
-    private volatile boolean inRaza = false;
+    private volatile boolean inRange = false;
 
     private static final double SERVO_POS_MIN = 0.1;
     private static final double SERVO_POS_MAX = 0.9;
@@ -60,36 +60,36 @@ public class TuretaAutoAim {
     public TuretaAutoAim(HardwareMap hardwareMap, PinpointDrive drive,
                          double targetX, double targetY,
                          double zoneXMin, double zoneXMax, double aimYMin, double aimYMax,
-                         boolean urmarireIntake, boolean verificaTinta) {
+                         boolean trackInIntake, boolean checkAim) {
         this.tureta = new tureta(hardwareMap);
         this.drive = drive;
         this.targetInitX = targetX;
         this.targetInitY = targetY;
         setTarget(targetX, targetY);
         setZone(zoneXMin, zoneXMax, aimYMin, aimYMax);
-        setUrmarireIntake(urmarireIntake);
-        setVerificaTinta(verificaTinta);
+        setTrackInIntake(trackInIntake);
+        setCheckAim(checkAim);
     }
 
-    public void update(PoseVelocity2d velocity, boolean shooterPornit) {
+    public void update(PoseVelocity2d velocity, boolean shooterOn) {
         if (velocity != null) {
             currentVelocity = velocity;
         }
 
         updateEstimate();
-        inRaza = calculate() && isAligned();
+        inRange = calculate() && isAligned();
 
-        if (shooterPornit || urmarireIntake || !enabled) {
+        if (shooterOn || trackInIntake || !enabled) {
             move();
         }
     }
 
-    public boolean poateTrage() {
-        return !verificaTinta || !enabled || inRaza;
+    public boolean canShoot() {
+        return !checkAim || !enabled || inRange;
     }
 
-    public boolean isInRaza() {
-        return inRaza;
+    public boolean isInRange() {
+        return inRange;
     }
 
     public void toggle() {
@@ -116,12 +116,12 @@ public class TuretaAutoAim {
         aimYMax = yMax;
     }
 
-    public void setUrmarireIntake(boolean urmarireIntake) {
-        this.urmarireIntake = urmarireIntake;
+    public void setTrackInIntake(boolean trackInIntake) {
+        this.trackInIntake = trackInIntake;
     }
 
-    public void setVerificaTinta(boolean verificaTinta) {
-        this.verificaTinta = verificaTinta;
+    public void setCheckAim(boolean checkAim) {
+        this.checkAim = checkAim;
     }
 
     public void setPoz(double poz) {
@@ -129,7 +129,7 @@ public class TuretaAutoAim {
         tureta.setPoz(poz);
     }
 
-    public void centreaza() {
+    public void center() {
         setPoz(TURETA_CENTRU);
     }
 
@@ -219,7 +219,7 @@ public class TuretaAutoAim {
         if (enabled) {
             setPoz(calculatedPos);
         } else {
-            centreaza();
+            center();
         }
     }
 

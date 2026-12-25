@@ -23,9 +23,9 @@ import org.firstinspires.ftc.teamcode.systems.transfer;
 public class teleop extends LinearOpMode {
     public enum State {INTAKE, SCORARE}
 
-    public static double REARMARE_MS = 250;
-    public static double IGNORA_ANULARE_MS = 300;
-    public static double PAUZA_BUTON_MS = 200;
+    public static double REARM_MS = 250;
+    public static double CANCEL_IGNORE_MS = 300;
+    public static double BUTTON_COOLDOWN_MS = 200;
 
     private intake intake;
     private transfer transfer;
@@ -47,16 +47,16 @@ public class teleop extends LinearOpMode {
         Thread thread2 = new Thread(thread2Class);
 
         shooter.stop_all();
-        thread2Class.autoAim.centreaza();
+        thread2Class.autoAim.center();
         floare.sus();
 
         Edge spinEdge   = new Edge();
         Edge floareEdge = new Edge();
         Edge deblocEdge = new Edge();
 
-        ElapsedTime golTimer  = new ElapsedTime();
+        ElapsedTime notFullTimer  = new ElapsedTime();
         ElapsedTime autoTimer = new ElapsedTime();
-        boolean armat = true;
+        boolean armed = true;
 
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
@@ -66,17 +66,17 @@ public class teleop extends LinearOpMode {
         try {
             while (opModeIsActive()) {
 
-                double distSus = senzor.distanta();
-                double distJos = senzor.distant_jos();
-                boolean bila = distSus <= senzor.threshold;
-                boolean bila_jos = distJos <= senzor.threshold2;
-                boolean plin = false;
+                double distTop = senzor.distanta();
+                double distBottom = senzor.distant_jos();
+                boolean bila = distTop <= senzor.threshold;
+                boolean bila_jos = distBottom <= senzor.threshold2;
+                boolean full = false;
                 if (bila && bila_jos) {
-                    plin = armat;
-                    armat = false;
-                    golTimer.reset();
-                } else if (golTimer.milliseconds() >= REARMARE_MS) {
-                    armat = true;
+                    full = armed;
+                    armed = false;
+                    notFullTimer.reset();
+                } else if (notFullTimer.milliseconds() >= REARM_MS) {
+                    armed = true;
                 }
 
                 if (floareEdge.rising(gamepad1.triangle)) floare.toggle();
@@ -94,8 +94,8 @@ public class teleop extends LinearOpMode {
                     case INTAKE:
                         shooter.stop_all();
 
-                        if (spinEdge.rising(gamepad1.left_bumper) || plin) {
-                            if (plin) autoTimer.reset();
+                        if (spinEdge.rising(gamepad1.left_bumper) || full) {
+                            if (full) autoTimer.reset();
                             shooter.spinUp();
                             deblocEdge.reset(gamepad1.circle);
                             currentState = State.SCORARE;
@@ -109,15 +109,15 @@ public class teleop extends LinearOpMode {
                             shooter.deblocat();
                         }
                         if (gamepad1.right_bumper && shooter.atSpeed()
-                                && (thread2Class.autoAim.poateTrage() || gamepad1.cross)) {
+                                && (thread2Class.autoAim.canShoot() || gamepad1.cross)) {
                             shooters();
                             shooter.stop_all();
-                            armat = true;
+                            armed = true;
                             currentState = State.INTAKE;
                             break;
                         }
                         if (spinEdge.rising(gamepad1.left_bumper)
-                                && autoTimer.milliseconds() >= IGNORA_ANULARE_MS) {
+                                && autoTimer.milliseconds() >= CANCEL_IGNORE_MS) {
                             shooter.stop_all();
                             currentState = State.INTAKE;
                             break;
@@ -127,11 +127,11 @@ public class teleop extends LinearOpMode {
 
                 telemetry.addData("State", currentState);
                 telemetry.addData("RPM", shooter.getRPM());
-                telemetry.addData("distanta_geos", distJos);
-                telemetry.addData("Dist (mm)", "%.1f", distSus);
+                telemetry.addData("distanta_geos", distBottom);
+                telemetry.addData("Dist (mm)", "%.1f", distTop);
                 telemetry.addData("Floare", floare.isSus() ? "SUS" : "JOS");
                 telemetry.addData("Tureta ", thread2Class.autoAim.isEnabled() ? "AUTO" : "MANUAL");
-                telemetry.addData("Poate trage", thread2Class.autoAim.poateTrage());
+                telemetry.addData("Can shoot", thread2Class.autoAim.canShoot());
                 telemetry.addData("X", "%.2f", thread2Class.pozitie_x());
                 telemetry.addData("Y", "%.2f", thread2Class.pozitie_y());
                 telemetry.addData("Heading", "%.2f", thread2Class.pozitie_heading());
@@ -168,7 +168,7 @@ public class teleop extends LinearOpMode {
         private boolean prev = false;
 
         public boolean rising(boolean now) {
-            boolean r = now && !prev && timer.milliseconds() >= PAUZA_BUTON_MS;
+            boolean r = now && !prev && timer.milliseconds() >= BUTTON_COOLDOWN_MS;
             prev = now;
             if (r) timer.reset();
             return r;
@@ -190,7 +190,7 @@ public class teleop extends LinearOpMode {
 
         private final Edge autoEdge  = new Edge();
         private final Edge resetEdge = new Edge();
-        private final Edge tintaEdge = new Edge();
+        private final Edge targetEdge = new Edge();
 
         public double pozitie_x() { return drive.pose.position.x; }
         public double pozitie_y() { return drive.pose.position.y; }
@@ -207,7 +207,7 @@ public class teleop extends LinearOpMode {
                 PoseVelocity2d velocity = drive.pinpoint.getVelocityRR();
 
                 updateTureta(velocity);
-                updateRepere();
+                updateFieldPoints();
 
                 try {
                     Thread.sleep(5);
@@ -217,12 +217,12 @@ public class teleop extends LinearOpMode {
             }
         }
 
-        private void updateRepere() {
+        private void updateFieldPoints() {
             if (resetEdge.rising(gamepad1.dpad_up)) {
                 drive.pose = new Pose2d(new Vector2d(0.0, 0.0), 0);
                 autoAim.resetTarget();
             }
-            if (tintaEdge.rising(gamepad1.dpad_right)) {
+            if (targetEdge.rising(gamepad1.dpad_right)) {
                 autoAim.setTarget(pozitie_x(), pozitie_y());
             }
         }
