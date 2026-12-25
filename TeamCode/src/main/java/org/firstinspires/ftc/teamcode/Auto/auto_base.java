@@ -52,6 +52,9 @@ public abstract class auto_base extends LinearOpMode {
     private static final double BLOCKER_OPEN_MS = 100;
     private static final double BLOCKER_CLOSE_MS = 250;
 
+    // when the time runs out, the turret can still lose the target for this long before the shot is given up
+    private static final double MIN_PAUSE_MS = 300;
+
     private static final double MIN_DRIVE_INCHES = 0.25;
     private static final double SHORT_DRIVE_INCHES = 4;
 
@@ -380,8 +383,9 @@ public abstract class auto_base extends LinearOpMode {
     }
 
     // waits until at speed and locked, feeds for feedMs, then stops the flywheel
-    // pauses the feed while the target can't be hit; waiting and pauses together never pass maxWaitMs
-    // skips the shot if it is not ready in maxWaitMs; needs shooterOn() before it
+    // if the flywheel is still not at speed after maxWaitMs (weak battery, encoder cable out) it shoots anyway
+    // skips the shot only if the turret can't hit the target after maxWaitMs; needs shooterOn() before it
+    // pauses the feed while the target can't be hit; waiting and pauses share maxWaitMs
     protected Action shoot(double maxWaitMs, double feedMs) {
         return new Shot(true, Math.min(maxWaitMs, waitLimitMs), feedMs);
     }
@@ -410,11 +414,12 @@ public abstract class auto_base extends LinearOpMode {
 
             switch (step) {
                 case WAITING:
-                    if (!check || readyToShoot()) {
-                        pausedMs = timer.milliseconds();
+                    boolean timeout = timer.milliseconds() >= maxWaitMs;
+                    if (!check || readyToShoot() || (timeout && shooterRunning && canHit())) {
+                        pausedMs = Math.min(timer.milliseconds(), maxWaitMs - MIN_PAUSE_MS);
                         shooter.deblocat();
                         next(Step.OPENING);
-                    } else if (timer.milliseconds() >= maxWaitMs) {
+                    } else if (timeout && (!shooterRunning || timer.milliseconds() >= maxWaitMs + MIN_PAUSE_MS)) {
                         finish();
                     }
                     break;
@@ -429,7 +434,7 @@ public abstract class auto_base extends LinearOpMode {
                 case FEEDING:
                     double loopMs = timer.milliseconds();
                     timer.reset();
-                    boolean canHit = !check || tureta == null || tureta.canShoot();
+                    boolean canHit = !check || canHit();
                     if (canHit) fedMs += loopMs;
                     else pausedMs += loopMs;
 
@@ -475,6 +480,11 @@ public abstract class auto_base extends LinearOpMode {
 
     // true when the flywheel is at speed and the turret is locked on the target
     protected boolean readyToShoot() {
-        return shooter.atSpeed() && (tureta == null || tureta.canShoot());
+        return shooter.atSpeed() && canHit();
+    }
+
+    // true when the turret is locked on the target, or when the auto has no turret
+    private boolean canHit() {
+        return tureta == null || tureta.canShoot();
     }
 }
