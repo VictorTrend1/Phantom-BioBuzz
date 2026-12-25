@@ -52,7 +52,7 @@ public class TuretaTest extends LinearOpMode {
 
             boolean inRaza = false;
             if (aiming) {
-                inRaza = autoAim.aimToTarget(2);
+                inRaza = autoAim.aimToTarget();
             } else {
                 // calibrare: dpad stanga/dreapta muta servo-ul, X il centreaza
                 boolean changed = false;
@@ -61,7 +61,7 @@ public class TuretaTest extends LinearOpMode {
                 if (gamepad1.x && !lastX) { manualPos = 0.5; changed = true; }
                 manualPos = Math.max(0.15, Math.min(0.85, manualPos));
                 if (changed) {
-                    autoAim.getTureta().setPoz(manualPos);
+                    autoAim.setPoz(manualPos);
                 }
             }
 

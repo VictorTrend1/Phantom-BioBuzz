@@ -52,7 +52,7 @@ public class teleop extends LinearOpMode {
         Thread thread2 = new Thread(thread2Class);
 
         shooter.stop_all();
-        thread2Class.autoAim.getTureta().setPoz(TURETA_CENTRU);
+        thread2Class.autoAim.setPoz(TURETA_CENTRU);
         floare.sus();
 
         Edge spinEdge   = new Edge();
@@ -233,7 +233,7 @@ public class teleop extends LinearOpMode {
             if (autoAim.isEnabled()) {
                 autoAim.move();
             } else {
-                autoAim.getTureta().setPoz(TURETA_CENTRU);
+                autoAim.setPoz(TURETA_CENTRU);
             }
         }
     }
