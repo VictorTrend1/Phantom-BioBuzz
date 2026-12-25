@@ -41,7 +41,8 @@ public class TuretaTest extends LinearOpMode {
                     new Vector2d(-gamepad1.left_stick_y, -gamepad1.left_stick_x),
                     -gamepad1.right_stick_x));
 
-            PoseVelocity2d velocity = drive.updatePoseEstimate();
+            drive.updatePoseEstimate();
+            PoseVelocity2d velocity = drive.pinpoint.getVelocityRR();
 
             if (gamepad1.y) {
                 drive.pose = new Pose2d(0, 0, 0);

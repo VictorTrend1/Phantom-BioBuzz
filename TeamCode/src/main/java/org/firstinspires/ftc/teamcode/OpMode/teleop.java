@@ -203,7 +203,8 @@ public class teleop extends LinearOpMode {
                         new Vector2d(-gamepad1.left_stick_y, -gamepad1.left_stick_x),
                         -gamepad1.right_stick_x));
 
-                PoseVelocity2d velocity = drive.updatePoseEstimate();
+                drive.updatePoseEstimate();
+                PoseVelocity2d velocity = drive.pinpoint.getVelocityRR();
 
                 updateTureta(velocity);
                 updateRepere();

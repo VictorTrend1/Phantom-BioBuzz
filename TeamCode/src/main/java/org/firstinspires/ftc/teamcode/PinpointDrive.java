@@ -94,7 +94,9 @@ public class PinpointDrive extends MecanumDrive {
         FlightRecorder.write("PINPOINT_RAW_POSE",new FTCPoseMessage(pinpoint.getPosition()));
         FlightRecorder.write("PINPOINT_STATUS",pinpoint.getDeviceStatus());
 
-        return pinpoint.getVelocityRR();
+        // Pinpoint gives the speed relative to the field, the drive controller needs it relative to the robot
+        PoseVelocity2d fieldVelocity = pinpoint.getVelocityRR();
+        return new PoseVelocity2d(pose.heading.inverse().times(fieldVelocity.linearVel), fieldVelocity.angVel);
     }
 
 
